@@ -87,7 +87,7 @@ async function placeOrder(
     if (paymentMethod === 'bkash' && parsed.bkashTransactionId) {
       const replay = await payload.find({
         collection: 'orders',
-        where: { bkashTransactionId: { equals: parsed.bkashTransactionId } },
+        where: { bkashTransactionId: { equals: (parsed.bkashTransactionId ?? '').toUpperCase().trim() } },
         limit: 1,
         overrideAccess: true,
         req,
@@ -122,7 +122,7 @@ async function placeOrder(
         shippingCost: shipping.rate,
         paymentMethod,
         bkashNumber: paymentMethod === 'bkash' ? parsed.bkashNumber : undefined,
-        bkashTransactionId: paymentMethod === 'bkash' ? parsed.bkashTransactionId : undefined,
+        bkashTransactionId: paymentMethod === 'bkash' ? (parsed.bkashTransactionId ?? '').toUpperCase().trim() : undefined,
         bkashFee: totals.fee,
         total: totals.total,
         termsAcceptedAt: acceptedAt,

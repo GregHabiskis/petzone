@@ -1,4 +1,5 @@
 import type { Access, CollectionConfig } from 'payload'
+import { restoreStockOnCancel } from '@/lib/inventory'
 
 const ownDocuments: Access = ({ req: { user } }) => {
   if (!user) return false
@@ -13,6 +14,8 @@ export const Orders: CollectionConfig = {
   slug: 'orders',
   admin: { useAsTitle: 'orderNumber', defaultColumns: ['orderNumber', 'customer', 'status', 'paymentStatus', 'total'] },
   access: { create: () => false, read: ownDocuments, update: staffOnly, delete: staffOnly },
+  hooks: { beforeChange: [restoreStockOnCancel] },
+  versions: { drafts: false, maxPerDoc: 50 },
   fields: [
     { name: 'orderNumber', type: 'text', unique: true, index: true, required: true },
     { name: 'customer', type: 'relationship', relationTo: 'customers', required: true, index: true },
@@ -62,6 +65,8 @@ export const Orders: CollectionConfig = {
     { name: 'note', type: 'textarea' },
     { name: 'paymentStatus', type: 'select', options: ['pending', 'submitted', 'verified', 'failed', 'refunded'], defaultValue: 'pending', required: true },
     { name: 'status', type: 'select', options: ['received', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'], defaultValue: 'received', required: true },
+    { name: 'stockRestored', type: 'checkbox', defaultValue: false, admin: { readOnly: true, description: 'Whether product stock has been returned to inventory after cancellation' } },
+    { name: 'stockRestoredAt', type: 'date', admin: { readOnly: true, description: 'When stock was restored after cancellation' } },
   ],
 }
 

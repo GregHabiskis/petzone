@@ -7,6 +7,8 @@ import * as migration_20260723_111900_add_order_idempotency_and_review_uniquenes
 import * as migration_20260723_121200_remove_small_pets_pet_type from './20260723_121200_remove_small_pets_pet_type';
 import * as migration_20260723_160000_add_product_short_description from './20260723_160000_add_product_short_description';
 import * as migration_20260723_remove_reptile_pet_type from './20260723_remove_reptile_pet_type';
+import * as migration_20260726_122725_add_order_stock_fields_and_versions from './20260726_122725_add_order_stock_fields_and_versions';
+import * as migration_20260726_140000_add_bkash_transaction_id_partial_unique_index from './20260726_140000_add_bkash_transaction_id_partial_unique_index';
 
 export const migrations = [
   {
@@ -27,31 +29,41 @@ export const migrations = [
   {
     up: migration_20260722_081625_move_customers_out_of_admin.up,
     down: migration_20260722_081625_move_customers_out_of_admin.down,
-    name: '20260722_081625_move_customers_out_of_admin'
+    name: '20260722_081625_move_customers_out_of_admin',
   },
   {
     up: migration_20260722_233000_add_reviews_locked_docs.up,
     down: migration_20260722_233000_add_reviews_locked_docs.down,
-    name: '20260722_233000_add_reviews_locked_docs'
+    name: '20260722_233000_add_reviews_locked_docs',
   },
   {
     up: migration_20260723_111900_add_order_idempotency_and_review_uniqueness.up,
     down: migration_20260723_111900_add_order_idempotency_and_review_uniqueness.down,
-    name: '20260723_111900_add_order_idempotency_and_review_uniqueness'
+    name: '20260723_111900_add_order_idempotency_and_review_uniqueness',
   },
   {
     up: migration_20260723_121200_remove_small_pets_pet_type.up,
     down: migration_20260723_121200_remove_small_pets_pet_type.down,
-    name: '20260723_121200_remove_small_pets_pet_type'
+    name: '20260723_121200_remove_small_pets_pet_type',
   },
   {
     up: migration_20260723_160000_add_product_short_description.up,
     down: migration_20260723_160000_add_product_short_description.down,
-    name: '20260723_160000_add_product_short_description'
+    name: '20260723_160000_add_product_short_description',
   },
   {
     up: migration_20260723_remove_reptile_pet_type.up,
     down: migration_20260723_remove_reptile_pet_type.down,
-    name: '20260723_remove_reptile_pet_type'
+    name: '20260723_remove_reptile_pet_type',
+  },
+  {
+    up: migration_20260726_122725_add_order_stock_fields_and_versions.up,
+    down: migration_20260726_122725_add_order_stock_fields_and_versions.down,
+    name: '20260726_122725_add_order_stock_fields_and_versions',
+  },
+  {
+    up: migration_20260726_140000_add_bkash_transaction_id_partial_unique_index.up,
+    down: migration_20260726_140000_add_bkash_transaction_id_partial_unique_index.down,
+    name: '20260726_140000_add_bkash_transaction_id_partial_unique_index'
   },
 ];

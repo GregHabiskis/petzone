@@ -4,6 +4,7 @@ import { Footer } from '@/components/footer'
 import { GlobalActions } from '@/components/global-actions'
 import { Header } from '@/components/header'
 import { StoreProvider } from '@/components/store-provider'
+import { getStorefrontProducts } from '@/lib/storefront-products'
 import '../globals.css'
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-ui' })
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 }
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className={`${jakarta.variable} ${bengali.variable}`} suppressHydrationWarning><body><StoreProvider><Header /><main>{children}</main><Footer /><GlobalActions /></StoreProvider></body></html>
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const products = await getStorefrontProducts()
+  return <html lang="en" className={`${jakarta.variable} ${bengali.variable}`} suppressHydrationWarning><body><StoreProvider products={products}><Header products={products} /><main>{children}</main><Footer /><GlobalActions /></StoreProvider></body></html>
 }

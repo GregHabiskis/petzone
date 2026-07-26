@@ -587,6 +587,14 @@ export interface Order {
   note?: string | null;
   paymentStatus: 'pending' | 'submitted' | 'verified' | 'failed' | 'refunded';
   status: 'received' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  /**
+   * Whether product stock has been returned to inventory after cancellation
+   */
+  stockRestored?: boolean | null;
+  /**
+   * When stock was restored after cancellation
+   */
+  stockRestoredAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1054,6 +1062,8 @@ export interface OrdersSelect<T extends boolean = true> {
   note?: T;
   paymentStatus?: T;
   status?: T;
+  stockRestored?: T;
+  stockRestoredAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

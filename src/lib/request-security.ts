@@ -20,6 +20,8 @@ export function getClientIp(headers: Headers): string {
  */
 export function isSameSiteRequest(request: Request): boolean {
   const origin = request.headers.get('origin')
+  // Browser never sends an empty Origin — treat it as a malformed request.
+  if (typeof origin === 'string' && (origin === '' || !origin.trim())) return false
   if (origin) {
     try {
       return new URL(origin).host === request.headers.get('host')

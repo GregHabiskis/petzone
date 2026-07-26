@@ -1,15 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { brands } from '@/lib/brands'
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => <a href={href} data-next-link="true" {...props}>{children}</a>,
 }))
+vi.mock('@/lib/storefront-products', () => ({ getStorefrontBrands: async () => brands }))
 
 import BrandsPage from './page'
 
 describe('BrandsPage', () => {
-  it('uses client-side links with encoded brand filter destinations', () => {
-    render(<BrandsPage />)
+  it('uses client-side links with encoded brand filter destinations', async () => {
+    render(await BrandsPage())
 
     expect(screen.getByRole('link', { name: 'Reflex Plus' })).toHaveAttribute('href', '/shop?brand=Reflex%20Plus')
     expect(screen.getAllByRole('link')).toHaveLength(108)

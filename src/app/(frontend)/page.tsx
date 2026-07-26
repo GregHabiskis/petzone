@@ -2,14 +2,18 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, BadgeCheck, HeartPulse, PackageCheck, ShieldCheck, Stethoscope } from 'lucide-react'
 import { ProductCard } from '@/components/product-card'
-import { posts, products } from '@/lib/data'
+import { posts } from '@/lib/data'
+import { getStorefrontProducts } from '@/lib/storefront-products'
 
 const pets = [
   ['Cat', 'Food, litter & care'], ['Dog', 'Food, treats & walks'], ['Bird', 'Food, cages & health'], ['Fish', 'Food & water care'], ['Rabbit', 'Food, bedding & toys'],
 ]
 const needs = ['Sensitive stomach', 'Skin & coat', 'Dental care', 'Flea & tick', 'Kitten & puppy', 'Weight management', 'Calming', 'Litter & cleanup']
 
-export default function Home() {
+export const dynamic = 'force-dynamic'
+
+export default async function Home() {
+  const products = await getStorefrontProducts()
   return <>
     <section className="hero" data-od-id="home-hero"><div className="shell hero-grid"><div className="hero-copy"><p className="eyebrow">CARE FOR EVERY KIND OF COMPANION</p><h1 data-od-id="hero-heading">Happy pets start here.</h1><p className="hero-lead">Food, medicine and everyday essentials — with friendly help whenever you need it.</p><div className="hero-actions"><Link href="/shop" className="primary-button" data-od-id="shop-best-sellers">Shop best sellers <ArrowRight /></Link><Link href="#shop-by-pet" className="secondary-button">Shop by pet</Link></div><div className="trust-chips"><span><BadgeCheck /> Authentic products</span><span><PackageCheck /> Easy returns</span><span><HeartPulse /> Helpful support</span></div></div><div className="hero-visual"><Image className="hero-pets" src="/media/hero-image.jpg" alt="Pet Zone — food, medicine and everyday essentials for pets" fill priority sizes="(max-width: 767px) 100vw, 48vw" /></div></div></section>
 

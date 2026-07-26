@@ -47,6 +47,7 @@ next-env.d.ts
 /backups/db/*
 /backups/media/*
 /backups/baselines/*.json
+/baseline-*.json
 /backups/checksums.sha256
 
 !/backups/db/.gitkeep

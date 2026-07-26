@@ -5,6 +5,7 @@ import { addCartItem, type CartItem, type Product } from '@/lib/commerce'
 
 type StoreContextValue = {
   cart: CartItem[]
+  products: Product[]
   cartDrawerOpen: boolean
   openCartDrawer: () => void
   closeCartDrawer: () => void
@@ -46,7 +47,7 @@ function readStoredCart(): CartItem[] {
   }
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({ children, products = [] }: { children: React.ReactNode; products?: Product[] }) {
   const [cart, setCart] = useState<CartItem[]>([])
   // The restore read must complete before any write, or the empty initial
   // state overwrites the persisted cart on every page load.
@@ -69,6 +70,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreContextValue>(() => ({
     cart,
+    products,
     cartDrawerOpen,
     openCartDrawer,
     closeCartDrawer,
@@ -79,7 +81,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     updateQuantity: (id, quantity) => setCart((items) => quantity < 1 ? items.filter((item) => item.product.id !== id) : items.map((item) => item.product.id === id ? { ...item, quantity } : item)),
     clearCart: () => setCart([]),
-  }), [cart, cartDrawerOpen, closeCartDrawer, openCartDrawer])
+  }), [cart, cartDrawerOpen, closeCartDrawer, openCartDrawer, products])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
