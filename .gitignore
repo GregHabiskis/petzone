@@ -42,3 +42,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Phase 1 backup artifacts — production data stays local only
+/backups/db/*
+/backups/media/*
+/backups/baselines/*.json
+/backups/checksums.sha256
+
+!/backups/db/.gitkeep
+!/backups/media/.gitkeep
+!/backups/baselines/.gitkeep
