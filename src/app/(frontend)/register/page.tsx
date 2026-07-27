@@ -2,6 +2,8 @@ import { CMSPage } from '@/components/cms-page'
 import { RegistrationForm } from '@/components/registration-form'
 import { utilityMetadata } from '@/lib/metadata'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata = utilityMetadata('Register')
 
 export default function RegisterPage() {

@@ -61,7 +61,14 @@ export default buildConfig({
   secret: process.env.PAYLOAD_SECRET,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
-    pool: { connectionString: process.env.DATABASE_URI },
+    // Keep the pool tiny for Netlify builds/serverless — Supabase session pooler
+    // caps clients (EMAXCONNSESSION at pool_size: 15) and static generation used to open many.
+    pool: {
+      connectionString: process.env.DATABASE_URI,
+      max: 3,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 15_000,
+    },
     push: false,
   }),
   sharp: sharp as unknown as NonNullable<import('payload').Config['sharp']>,

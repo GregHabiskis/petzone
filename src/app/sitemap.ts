@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next'
 
+export const dynamic = 'force-dynamic'
+
 type SitemapDocument = { slug: string; updatedAt: string }
 type SitemapDocuments = { pages: SitemapDocument[]; posts: SitemapDocument[]; products: SitemapDocument[] }
 

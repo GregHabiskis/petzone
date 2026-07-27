@@ -10,6 +10,8 @@ import { getStorefrontProducts } from '@/lib/storefront-products'
 import { getStorefrontSettings } from '@/lib/storefront-settings'
 import '../globals.css'
 
+export const dynamic = 'force-dynamic'
+
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-ui' })
 const bengali = Noto_Sans_Bengali({ subsets: ['bengali'], variable: '--font-bn' })
 
