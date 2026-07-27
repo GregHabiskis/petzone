@@ -14,6 +14,8 @@ import * as migration_20260726_140000_add_bkash_transaction_id_partial_unique_in
 import * as migration_20260726_153000_enforce_global_variant_skus from './20260726_153000_enforce_global_variant_skus';
 import * as migration_20260726_160558_add_page_hero_and_layout_blocks from './20260726_160558_add_page_hero_and_layout_blocks';
 import * as migration_20260727_073200_add_footer_post_category_and_metadata from './20260727_073200_add_footer_post_category_and_metadata';
+import * as migration_20260727_081322_harden_payload_database_access from './20260727_081322_harden_payload_database_access';
+import * as migration_20260727_000000_remove_localization_complete_phase_2 from './20260727_000000_remove_localization_complete_phase_2';
 
 export const migrations = [
   {
@@ -95,5 +97,15 @@ export const migrations = [
     up: migration_20260727_073200_add_footer_post_category_and_metadata.up,
     down: migration_20260727_073200_add_footer_post_category_and_metadata.down,
     name: '20260727_073200_add_footer_post_category_and_metadata'
+  },
+  {
+    up: migration_20260727_081322_harden_payload_database_access.up,
+    down: migration_20260727_081322_harden_payload_database_access.down,
+    name: '20260727_081322_harden_payload_database_access'
+  },
+  {
+    up: migration_20260727_000000_remove_localization_complete_phase_2.up,
+    down: migration_20260727_000000_remove_localization_complete_phase_2.down,
+    name: '20260727_000000_remove_localization_complete_phase_2'
   },
 ];

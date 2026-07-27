@@ -26,7 +26,7 @@ export const SiteSettings: GlobalConfig = {
     ),
   },
   fields: [
-    { name: 'announcement', type: 'text', localized: true },
+    { name: 'announcement', type: 'text' },
     { name: 'logo', type: 'relationship', relationTo: 'media' },
     {
       name: 'contact',
@@ -35,7 +35,7 @@ export const SiteSettings: GlobalConfig = {
         { name: 'phone', type: 'text' },
         { name: 'email', type: 'email' },
         { name: 'whatsapp', type: 'text' },
-        { name: 'address', type: 'textarea', localized: true },
+        { name: 'address', type: 'textarea' },
       ],
     },
     {
@@ -43,11 +43,11 @@ export const SiteSettings: GlobalConfig = {
       type: 'array',
       admin: { hidden: true, description: 'Historical field only. The locked primary menu is code-owned.' },
       fields: [
-        { name: 'label', type: 'text', localized: true, required: true },
+        { name: 'label', type: 'text', required: true },
         { name: 'url', type: 'text', required: true },
       ],
     },
-    { name: 'footer', type: 'richText', localized: true },
+    { name: 'footer', type: 'richText' },
     {
       name: 'footerSettings',
       type: 'group',
@@ -79,10 +79,10 @@ export const SiteSettings: GlobalConfig = {
       type: 'group',
       admin: { description: 'Allowlisted presentation labels only. Menu, authentication, pricing, payment, and order copy are code-owned.' },
       fields: [
-        { name: 'goToTopLabel', type: 'text', localized: true },
-        { name: 'whatsappLabel', type: 'text', localized: true },
-        { name: 'analyticsAcceptLabel', type: 'text', localized: true },
-        { name: 'analyticsDeclineLabel', type: 'text', localized: true },
+        { name: 'goToTopLabel', type: 'text' },
+        { name: 'whatsappLabel', type: 'text' },
+        { name: 'analyticsAcceptLabel', type: 'text' },
+        { name: 'analyticsDeclineLabel', type: 'text' },
       ],
     },
     {
@@ -93,15 +93,15 @@ export const SiteSettings: GlobalConfig = {
         trackingField('ga4MeasurementId', 'GA4 Measurement ID', 'Paste a G- ID or the GA4 tracking URL/snippet.', normalizeGA4ID),
         trackingField('metaPixelId', 'Meta Pixel ID', 'Paste the numeric Pixel ID or a Meta tracking URL/snippet.', normalizeMetaPixelID),
         trackingField('googleTagManagerId', 'Google Tag Manager ID', 'Optional. Paste a GTM- ID or GTM URL/snippet.', normalizeGTMID),
-        { name: 'consentText', type: 'textarea', localized: true },
+        { name: 'consentText', type: 'textarea' },
       ],
     },
     {
       name: 'defaultSeo',
       type: 'group',
       fields: [
-        { name: 'title', type: 'text', localized: true },
-        { name: 'description', type: 'textarea', localized: true },
+        { name: 'title', type: 'text' },
+        { name: 'description', type: 'textarea' },
         { name: 'image', type: 'relationship', relationTo: 'media' },
       ],
     },

@@ -58,11 +58,6 @@ export default buildConfig({
       SuperscriptFeature(),
     ],
   }),
-  localization: {
-    locales: [{ label: 'English', code: 'en' }, { label: 'বাংলা', code: 'bn' }],
-    defaultLocale: 'en',
-    fallback: true,
-  },
   secret: process.env.PAYLOAD_SECRET,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({

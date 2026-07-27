@@ -23,14 +23,14 @@ export const Products: CollectionConfig = {
     delete: isStaff,
   },
   fields: [
-    { name: 'name', type: 'text', localized: true, required: true },
+    { name: 'name', type: 'text', required: true },
     { name: 'slug', type: 'text', unique: true, index: true, required: true },
     { name: 'productType', type: 'select', options: ['simple', 'variable'], defaultValue: 'simple', required: true },
     { name: 'attributes', type: 'json', admin: { description: 'Variable-product option groups, for example Color and Size with their allowed values.' } },
     { name: 'featured', type: 'checkbox', defaultValue: false },
     { name: 'featuredOrder', type: 'number', min: 0, admin: { condition: (_, siblingData) => Boolean(siblingData.featured) } },
-    { name: 'description', type: 'richText', localized: true },
-    { name: 'shortDescription', type: 'textarea', localized: true },
+    { name: 'description', type: 'richText' },
+    { name: 'shortDescription', type: 'textarea' },
     { name: 'brand', type: 'relationship', relationTo: 'brands', required: true },
     { name: 'categories', type: 'relationship', relationTo: 'categories', hasMany: true },
     { name: 'petTypes', type: 'select', hasMany: true, options: ['Cat', 'Dog', 'Bird', 'Rabbit', 'Fish'] },
@@ -52,7 +52,7 @@ export const Products: CollectionConfig = {
       type: 'array',
       maxRows: 100,
       fields: [
-        { name: 'name', type: 'text', localized: true, required: true },
+        { name: 'name', type: 'text', required: true },
         { name: 'options', type: 'json', required: true, admin: { description: 'Selected attribute values for this variant, for example {"Color":"Black","Size":"Large"}.' } },
         { name: 'sku', type: 'text', required: true },
         { name: 'price', type: 'number', min: 0, required: true },
@@ -66,12 +66,12 @@ export const Products: CollectionConfig = {
       name: 'details',
       type: 'group',
       fields: [
-        { name: 'ingredients', type: 'richText', localized: true },
-        { name: 'usage', type: 'richText', localized: true },
-        { name: 'storage', type: 'richText', localized: true },
+        { name: 'ingredients', type: 'richText' },
+        { name: 'usage', type: 'richText' },
+        { name: 'storage', type: 'richText' },
         { name: 'origin', type: 'text' },
         { name: 'prescriptionRequired', type: 'checkbox', defaultValue: false },
-        { name: 'safetyNote', type: 'textarea', localized: true },
+        { name: 'safetyNote', type: 'textarea' },
       ],
     },
     {
@@ -85,7 +85,6 @@ export const Products: CollectionConfig = {
         {
           name: 'title',
           type: 'text',
-          localized: true,
           admin: {
             description: 'Default when empty: [Product name] - Buy Online on Pet Zone',
           },
@@ -93,7 +92,6 @@ export const Products: CollectionConfig = {
         {
           name: 'description',
           type: 'textarea',
-          localized: true,
           admin: {
             description: 'Default when empty: [Short description] Shop now!',
           },

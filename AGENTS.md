@@ -2,7 +2,7 @@
 
 ## Product purpose
 
-PetZone is a bilingual Bangladesh pet-commerce and care website. It combines product discovery, authenticated ordering, pharmacy/vet information, protected order history, and Payload CMS administration.
+PetZone is an English Bangladesh pet-commerce and care website with a Bangla Blog Page and Bangla blog posts. It combines product discovery, authenticated ordering, pharmacy/vet information, protected order history, and Payload CMS administration.
 
 ## Locked business and UX rules
 
@@ -15,7 +15,7 @@ PetZone is a bilingual Bangladesh pet-commerce and care website. It combines pro
 - Every button and button-style CTA uses `#EE5F27` with white text. This brand choice has a documented 3.33:1 normal-text contrast tradeoff; retain bold labels and visible focus rings.
 - Cart count badge uses `--light-red` (`#FF6B6B`, `oklch(74% .14 22)` in dark mode) with white text, not the orange button color — it must contrast against the Coral `#EE5F27` cart button.
 - Keep the exact primary menu labels and order in `src/components/header.tsx`.
-- Preserve English/Bangla localization, PetZone palette, the white footer-logo squircle, responsive Vet Center image, WhatsApp widget, and Go to Top behavior.
+- Keep storefront, catalog, settings, and utility content in English. Only the Blog Page and blog posts use Bangla. Preserve the PetZone palette, white footer-logo squircle, responsive Vet Center image, WhatsApp widget, and Go to Top behavior.
 - Coupon rules are managed in Payload. Clients never provide authoritative discount, shipping, fee, or order totals.
 - Product CSV import/export is staff-only, SKU-based, validated before commit, and atomic. Product names are never destructive identifiers.
 
@@ -85,7 +85,7 @@ Cold development compilation can exceed 60 seconds. `scripts/smoke-routes.mjs` d
 - `src/lib/coupons.ts` owns pure coupon/discount calculations; route handlers perform Payload lookup/auth/locking.
 - `src/lib/product-csv.ts` owns the stable CSV schema, parser, serializer, row validation, and error CSV.
 - `src/lib/admin-product-csv.ts` owns staff checks, relation resolution, dry-run planning, and transactional SKU upsert.
-- `src/lib/storefront-products.ts` is the live Payload-backed product/brand reader and localized storefront mapper.
+- `src/lib/storefront-products.ts` is the live nonlocalized Payload-backed product/brand reader and storefront mapper.
 - `src/lib/storefront-content.ts` is the published Payload Page/Post reader. About, legal pages, blog listing/articles, and homepage care-guide previews use it.
 - `src/lib/storefront-settings.ts` exposes safe public Site Settings values to the storefront; `src/lib/tracking.ts` extracts validated analytics IDs from IDs or pasted URLs/snippets.
 - `src/components/cms-rich-text.tsx` renders trusted Payload Lexical data. Never render `posts.contentHtml` without a strict sanitizer.
@@ -98,10 +98,10 @@ Collections are configured in `src/payload.config.ts`:
 - `users`: staff auth with `editor` and `admin` roles; only staff can access Payload Admin.
 - `customers`: storefront auth using the dedicated customer session cookie; hidden from Payload Admin.
 - `media`: uploads stored through Supabase's S3-compatible endpoint.
-- `brands`, `categories`: localized taxonomy.
-- `products`: localized product/SEO/details, simple/variable product type, attributes, featured ordering, variant option JSON, variant image, required SKU/price/weight/stock, relationships, and status.
-- `pages`: localized managed content for main site pages (Homepage, About, Vet Care Center, Return & Refund Policy, Terms & Conditions, Privacy Policy, Offer Zone). Seeded via `scripts/seed-all.ts`.
-- `posts`: localized blog content. 20 Bangla blog posts seeded from `src/lib/blog-data.ts` via `scripts/seed-all.ts`.
+- `brands`, `categories`: English taxonomy.
+- `products`: English product/SEO/details, simple/variable product type, attributes, featured ordering, variant option JSON, variant image, required SKU/price/weight/stock, relationships, and status.
+- `pages`: English managed content except the Bangla Blog Page. Seeded via `scripts/seed-all.ts`.
+- `posts`: nonlocalized Bangla blog content. 20 Bangla blog posts seeded from `src/lib/blog-data.ts` via `scripts/seed-all.ts`.
 - `orders`, `appointments`: authenticated commerce/service records.
 - `coupons`: staff-managed rules; no public collection read.
 - `reviews`: authenticated customer reviews keyed by product slug.
@@ -121,7 +121,7 @@ Migrations live under `src/migrations/` and are registered by `src/migrations/in
 
 The coupon/order-snapshot, required-product-SKU, move-customers-out-of-admin, reviews, order-idempotency, cancellation-stock/version, bKash transaction uniqueness, variable-product catalog, variant-image, and global variant-SKU migrations are applied to the current Supabase project. `20260725_110600_add_variable_product_catalog` and `20260725_120000_add_variant_image_id` were reconstructed in Git after their already-applied live schema was discovered. `20260726_153000_enforce_global_variant_skus` is Payload batch 12 and adds variant checks, normalized parent SKU uniqueness, cross-table SKU collision triggers, and the order-item variant FK.
 
-Supabase currently reports many Payload-managed tables in `public` without RLS and reports `pz_fix_lexical_node` with a mutable `search_path`. Do not blanket-enable RLS without first auditing Data API grants and Payload's direct database role; enabling RLS without compatible policies can break the application. Always surface and review these advisors during production hardening.
+Payload uses a direct `postgres` connection and does not use the Supabase Data API for application data. Migration `20260727_081322_harden_payload_database_access` revokes current and future Data API privileges, enables non-forced RLS with explicit deny-all API policies on every public table, and pins `pz_fix_lexical_node.search_path` to `pg_catalog`. Keep this deny-by-default boundary; add explicit grants and reviewed policies only if a future feature intentionally uses the Data API.
 
 ## Product CSV architecture
 
@@ -137,12 +137,12 @@ Supabase currently reports many Payload-managed tables in `public` without RLS a
 The fixed column order is exported by `PRODUCT_CSV_HEADERS` in `src/lib/product-csv.ts`. It includes:
 
 - identity/status: `sku`, `slug`, `status`;
-- localized name and description;
+- English name and description; legacy Bangla CSV columns remain blank for stable header compatibility;
 - price, compare-at price, stock, and weight;
 - brand/category IDs and pet types;
 - existing media IDs only;
-- validated `variants_json` with localized names, SKU, price, compare-at price, stock, and effective weight; the stable top-level CSV header order must not change;
-- localized ingredient, usage, storage, safety, SEO title/description;
+- validated `variants_json` with English names, SKU, price, compare-at price, stock, and effective weight; the stable top-level CSV header order must not change;
+- English ingredient, usage, storage, safety, SEO title/description;
 - origin, prescription flag, and canonical URL.
 
 Relationship lists use `|`. Export is RFC 4180, CRLF, deterministic by SKU, UTF-8/Bangla-safe, and spreadsheet-formula-safe.
@@ -155,7 +155,7 @@ Relationship lists use `|`. Export is RFC 4180, CRLF, deterministic by SKU, UTF-
 4. Validate. Review create/update/reject counts and row-level errors.
 5. Download the error CSV if present; correct every error and validate again.
 6. Import is enabled only for the exact validated file.
-7. Commit performs SKU-based create/update in one Payload transaction with localized `en` and `bn` writes. Any failure rolls back the transaction.
+7. Commit performs a nonlocalized SKU-based create/update in one Payload transaction. Any failure rolls back the transaction.
 8. Export again and compare supported fields for round-trip recovery.
 
 Blank status defaults to `draft`. Unknown/ambiguous brand, category, or media references are rejected. The importer never auto-creates relationships and never downloads remote images.
@@ -290,7 +290,7 @@ Configured in `src/payload.config.ts` with all rich-text features: bold, italic,
 - Validation errors now return the first field-specific message (e.g. "Owner name must be at least 2 characters") instead of the generic "Please check the appointment details." The frontend displays `.field-error` messages below each invalid input and applies `aria-invalid`.
 
 ### Product presentation and variants
-- Product detail pages use live Payload data, all populated product images, CMS alt text, Lexical English/Bangla descriptions, ingredients, usage, storage, origin, safety information, SKU, reviews, related products, and Product/Offer JSON-LD.
+- Product detail pages use live Payload data, all populated product images, CMS alt text, English Lexical descriptions, ingredients, usage, storage, origin, safety information, SKU, reviews, related products, and Product/Offer JSON-LD.
 - Variable product cards show `From` pricing and route customers to explicit option selection. Cart line identity and checkout payloads include stable variant row IDs.
 - The live schema also stores product attributes, variant option combinations, and variant-specific images. Complete option/image presentation and variant-aware cancellation restoration still require final integration coverage.
 
@@ -327,18 +327,18 @@ Work in this order. Do not start Brevo until every preceding phase is stable. A 
 - [x] Use GTM as the only loader whenever a GTM ID is configured.
 - [x] Add typed ecommerce analytics events for product views, searches, add/remove cart, checkout, and confirmed purchases without sending customer PII.
 
-### 2. CMS content authority — IN PROGRESS
+### 2. CMS content authority — COMPLETE
 
 - [x] Read live Payload products and brands for storefront catalog, search, offers, recommendations, and sitemap products.
 - [x] Render Payload About, legal pages, blog listing/articles, homepage post previews, announcement, logo, contact data, footer rich text, and analytics settings.
 - [x] Render product Lexical descriptions, ingredients, usage, storage, origin, safety information, gallery media, SKU, SEO metadata, and Product/Offer JSON-LD.
-- [x] Add constrained localized Page hero and layout blocks: rich text, media/text, CTA, feature cards, product archive, post archive, notice, and fixed application slots.
-- [ ] Add/seed Page documents for Shop, Brands, Blog, Cart, Checkout, Account, Orders, Tracking, Registration, and optional product-detail surrounding copy.
-- [ ] Convert Home, Vet Care, Shop, Brands, Offer Zone, Cart, Checkout, Account, Orders, Tracking, and Registration editorial copy to CMS-controlled slots while keeping business logic in code.
-- [ ] Add structured Site Settings footer columns, footer tagline/copyright, and allowlisted localized UI-copy keys; never let CMS override the locked primary menu.
-- [ ] Add localized Post category and migrate complete article bodies before removing fixture fallback data.
-- [ ] Keep `contentHtml` ignored until it is removed or rendered through a strict sanitizer.
-- [ ] Add shared Page/Post/Site Settings metadata mapping, canonical validation, real sitemap timestamps, and `noindex` for authenticated/utility routes.
+- [x] Add constrained Page hero and layout blocks: rich text, media/text, CTA, feature cards, product archive, post archive, notice, and fixed application slots.
+- [x] Add/seed Page documents for Shop, Brands, Blog, Cart, Checkout, Account, Orders, Tracking, and Registration.
+- [x] Convert Home, Vet Care, Shop, Brands, Offer Zone, Cart, Checkout, Account, Orders, Tracking, and Registration editorial copy to CMS-controlled slots while keeping business logic in code.
+- [x] Add structured Site Settings footer columns, footer tagline/copyright, and allowlisted English UI-copy keys; never let CMS override the locked primary menu.
+- [x] Add Post category and migrate complete safety-first Bangla article bodies before removing fixture fallback data.
+- [x] Remove the unused `contentHtml` field and database columns rather than rendering raw HTML.
+- [x] Add shared Page/Post/Site Settings metadata mapping, canonical validation, real sitemap timestamps, and `noindex` for authenticated/utility routes.
 
 ### 3. Variable products and inventory — IN PROGRESS
 
@@ -419,7 +419,7 @@ Work in this order. Do not start Brevo until every preceding phase is stable. A 
 ### 10. Security, testing, and deployment gates — CONTINUOUS
 
 - [ ] Audit Supabase Data API grants before changing RLS; do not blanket-enable RLS on Payload tables.
-- [ ] Fix `pz_fix_lexical_node` search path through a reviewed migration.
+- [x] Revoke Payload table/function Data API access, enable deny-all RLS policies, and pin `pz_fix_lexical_node` to `search_path = pg_catalog`.
 - [ ] Review performance advisors individually; do not remove Payload-generated indexes without query evidence.
 - [ ] Replace the in-memory rate limiter before any multi-instance/serverless production scale-out.
 - [ ] Add authenticated browser checkout, customer account, address, order-detail, admin workflow, CSV round-trip, and preview tests.

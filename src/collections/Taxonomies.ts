@@ -8,16 +8,16 @@ const shared = (slug: string): CollectionConfig => ({
   access: { create: isStaff, read: () => true, update: isStaff, delete: isStaff },
   admin: { useAsTitle: 'name' },
   fields: [
-    { name: 'name', type: 'text', localized: true, required: true },
+    { name: 'name', type: 'text', required: true },
     { name: 'slug', type: 'text', unique: true, index: true, required: true },
-    { name: 'description', type: 'textarea', localized: true },
+    { name: 'description', type: 'textarea' },
     { name: 'image', type: 'relationship', relationTo: 'media' },
     {
       name: 'seo',
       type: 'group',
       fields: [
-        { name: 'title', type: 'text', localized: true },
-        { name: 'description', type: 'textarea', localized: true },
+        { name: 'title', type: 'text' },
+        { name: 'description', type: 'textarea' },
       ],
     },
   ],

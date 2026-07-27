@@ -8,7 +8,6 @@ import type { Page } from '../src/payload-types'
 // Never hardcode credentials in this repo. Provide it at run time:
 //   SEED_ADMIN_PASSWORD='...' pnpm dlx tsx --env-file=.env.local scripts/seed-all.ts
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD
-if (!ADMIN_PASSWORD) throw new Error('SEED_ADMIN_PASSWORD is required')
 if (blogPosts.length !== 20) throw new Error(`Expected 20 blog posts, found ${blogPosts.length}`)
 
 const payload = await getPayload({ config })
@@ -140,13 +139,15 @@ async function upsertBySlug(collection: 'pages' | 'posts', slug: string, data: R
   return 'created' as const
 }
 
-await payload.update({
-  collection: 'users',
-  id: 1,
-  data: { password: ADMIN_PASSWORD },
-  overrideAccess: true,
-})
-console.log('Admin password reset')
+if (ADMIN_PASSWORD) {
+  await payload.update({
+    collection: 'users',
+    id: 1,
+    data: { password: ADMIN_PASSWORD },
+    overrideAccess: true,
+  })
+  console.log('Admin password reset')
+}
 
 const [heroMedia, vetMedia] = await Promise.all([
   ensureMedia('hero-image.jpg', 'A cat and dog at Pet Zone Bangladesh'),

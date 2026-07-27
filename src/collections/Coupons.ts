@@ -19,7 +19,7 @@ export const Coupons: CollectionConfig = {
   },
   fields: [
     { name: 'code', type: 'text', required: true, unique: true, index: true },
-    { name: 'name', type: 'text', localized: true, required: true },
+    { name: 'name', type: 'text', required: true },
     { name: 'active', type: 'checkbox', defaultValue: true, required: true },
     { name: 'discountType', type: 'select', options: ['percentage', 'fixed'], required: true },
     {

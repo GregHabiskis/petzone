@@ -1,6 +1,6 @@
 # PetZone
 
-PetZone is a bilingual pet-commerce and veterinary-care application for Bangladesh. It combines a responsive Next.js storefront with Payload CMS administration, PostgreSQL/Supabase persistence, S3-compatible media storage, authenticated customer accounts, authoritative checkout calculations, coupons, and staff product CSV operations.
+PetZone is an English pet-commerce and veterinary-care application for Bangladesh with a Bangla Blog Page and Bangla blog posts. It combines a responsive Next.js storefront with Payload CMS administration, PostgreSQL/Supabase persistence, S3-compatible media storage, authenticated customer accounts, authoritative checkout calculations, coupons, and staff product CSV operations.
 
 ## Stack
 

@@ -527,7 +527,7 @@ async function resolveTaxonomies(payload: Awaited<ReturnType<typeof getPayload>>
       const slug = slugify(name) || `${collection}-${createHash('sha1').update(name).digest('hex').slice(0, 8)}`
       let id = bySlug.get(slug)
       if (id == null) {
-        const created = await payload.create({ collection, data: { name, slug } as never, locale: 'en' as never, overrideAccess: true })
+        const created = await payload.create({ collection, data: { name, slug } as never, overrideAccess: true })
         id = Number(created.id)
       }
       result[collection].set(name, id)
@@ -556,7 +556,6 @@ async function resolveMedia(payload: Awaited<ReturnType<typeof getPayload>>, pro
         collection: 'media',
         data: { alt: altByPath.get(relativePath) || basename(relativePath) } as never,
         file: { data, mimetype: MIME_TYPES[extname(relativePath).toLowerCase()], name: filename, size: data.length },
-        locale: 'en' as never,
         overrideAccess: true,
       })
       id = Number(created.id)
@@ -635,10 +634,10 @@ async function commitProducts(
         },
       }
       if (current) {
-        await payload.update({ collection: 'products', id: current.id as number, data: data as never, locale: 'en' as never, overrideAccess: true, req })
+        await payload.update({ collection: 'products', id: current.id as number, data: data as never, overrideAccess: true, req })
         updated += 1
       } else {
-        await payload.create({ collection: 'products', data: data as never, locale: 'en' as never, overrideAccess: true, req })
+        await payload.create({ collection: 'products', data: data as never, overrideAccess: true, req })
         created += 1
       }
       if ((index + 1) % 25 === 0 || index + 1 === products.length) console.log(`Products ${index + 1}/${products.length}`)
@@ -648,7 +647,6 @@ async function commitProducts(
         collection: 'products',
         id: fixture.id as number,
         data: { status: 'archived' },
-        locale: 'en' as never,
         overrideAccess: true,
         req,
       })
