@@ -1,10 +1,12 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 import { CustomSelect } from '@/components/custom-select'
 import { Pagination } from '@/components/pagination'
 import { ProductCard } from '@/components/product-card'
 import { filterProducts, formatBDT, normalizeCatalogFilters, type Product } from '@/lib/commerce'
+import { safeSearchTerm, trackEcommerceEvent } from '@/lib/tracking'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 40, 60]
 const DEFAULT_PAGE_SIZE = 20
@@ -31,6 +33,14 @@ export function ShopCatalog({ products, brands }: { products: Product[]; brands:
   const currentPage = Math.min(page, totalPages)
   const start = (currentPage - 1) * limit
   const paged = visible.slice(start, start + limit)
+  const trackedSearch = useRef('')
+
+  useEffect(() => {
+    const searchTerm = safeSearchTerm(filters.query)
+    if (!searchTerm || trackedSearch.current === searchTerm) return
+    trackedSearch.current = searchTerm
+    trackEcommerceEvent({ name: 'search', search_term: searchTerm, result_count: visible.length })
+  }, [filters.query, visible.length])
 
   function updateFilter(name: string, value: string, defaultValue = '') {
     const next = new URLSearchParams(searchParams.toString())
@@ -59,15 +69,7 @@ export function ShopCatalog({ products, brands }: { products: Product[]; brands:
   }
 
   return (
-    <>
-      <section className="page-hero">
-        <div className="shell">
-          <p className="eyebrow">SHOP</p>
-          <h1>Everything your pet needs.</h1>
-          <p>Search and filter authentic food, care, medicine and everyday essentials.</p>
-        </div>
-      </section>
-      <section className="section shell">
+    <section className="section shell">
         <div className="content-grid">
           <aside className="filters">
             <h3>Filter products</h3>
@@ -103,7 +105,6 @@ export function ShopCatalog({ products, brands }: { products: Product[]; brands:
             <Pagination currentPage={currentPage} totalPages={totalPages} pageSize={limit} onPageChange={goToPage} onPageSizeChange={setLimit} />
           </div>
         </div>
-      </section>
-    </>
+    </section>
   )
 }

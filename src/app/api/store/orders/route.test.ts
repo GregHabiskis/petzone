@@ -205,6 +205,18 @@ describe('POST /api/store/orders', () => {
     })
   })
 
+  it('rejects bank transfer while the payment method is disabled', async () => {
+    setupHappyPath()
+    const response = await POST(makeRequest({
+      ...validBody,
+      paymentMethod: 'bank_transfer',
+      bkashNumber: undefined,
+      bkashTransactionId: undefined,
+    }))
+
+    expect(response.status).toBe(400)
+  })
+
   describe('validation', () => {
     it('rejects unauthenticated requests with 401', async () => {
       mocks.isSameSiteRequest.mockReturnValue(true)

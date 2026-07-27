@@ -28,8 +28,8 @@ import { POST } from './import/route'
 
 function productCSV(status = 'draft') {
   return serializeProductsToCSV([{
-    sku: 'SKU-NEW', slug: 'new-food', status, name: { en: 'New Food', bn: 'নতুন খাবার' },
-    description: { en: 'English', bn: 'বাংলা' }, price: 100, stock: 2, weightGrams: 500,
+    sku: 'SKU-NEW', slug: 'new-food', status, name: 'New Food',
+    description: 'English', price: 100, stock: 2, weightGrams: 500,
     brand: 'brand-1', categories: ['category-1'], petTypes: ['Cat'], images: ['media-1'], variants: [],
   }])
 }
@@ -46,13 +46,13 @@ function importRequest(csv = productCSV(), options: { name?: string; type?: stri
 }
 
 function payloadFor(user: { role: string } | null = { role: 'admin' }) {
-  const create = vi.fn(async ({ data, locale }) => ({ id: 10, ...data, locale }))
-  const update = vi.fn(async ({ id, data, locale }) => ({ id, ...data, locale }))
+  const create = vi.fn(async ({ data }) => ({ id: 10, ...data }))
+  const update = vi.fn(async ({ id, data }) => ({ id, ...data }))
   const payload = {
     auth: vi.fn(async () => ({ user: user ? { id: 1, collection: 'users', ...user } : null })),
     find: vi.fn(async ({ collection }): Promise<unknown> => {
-      if (collection === 'brands') return { docs: [{ id: 'brand-1', name: { en: 'Brand', bn: 'ব্র্যান্ড' } }] }
-      if (collection === 'categories') return { docs: [{ id: 'category-1', name: { en: 'Food', bn: 'খাবার' } }] }
+      if (collection === 'brands') return { docs: [{ id: 'brand-1', name: 'Brand' }] }
+      if (collection === 'categories') return { docs: [{ id: 'category-1', name: 'Food' }] }
       if (collection === 'media') return { docs: [{ id: 'media-1', filename: 'food.jpg' }] }
       if (collection === 'products') return { docs: [] }
       throw new Error(`Unexpected collection ${collection}`)
@@ -79,7 +79,7 @@ describe('admin product CSV routes', () => {
   it('exports a deterministic UTF-8 attachment for staff', async () => {
     const payload = payloadFor()
     payload.find.mockImplementation(async ({ collection }: { collection: string }) => collection === 'products'
-      ? { docs: [{ sku: 'SKU-1', slug: 'food', status: 'draft', name: { en: 'Food', bn: 'খাবার' }, price: 10, stock: 1, weightGrams: 100, brand: 'brand-1', categories: ['category-1'], petTypes: ['Cat'], images: ['media-1'], variants: [] }] }
+      ? { docs: [{ sku: 'SKU-1', slug: 'food', status: 'draft', name: 'Food', price: 10, stock: 1, weightGrams: 100, brand: 'brand-1', categories: ['category-1'], petTypes: ['Cat'], images: ['media-1'], variants: [] }] }
       : { docs: [] })
     mocks.getPayload.mockResolvedValue(payload)
 
@@ -87,7 +87,7 @@ describe('admin product CSV routes', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/csv')
     expect(response.headers.get('content-disposition')).toContain('petzone-products.csv')
-    expect(await response.text()).toContain('খাবার')
+    expect(await response.text()).toContain('Food')
   })
 
   it('performs a zero-write dry run and reports create/update counts', async () => {
@@ -121,8 +121,9 @@ describe('admin product CSV routes', () => {
     expect(mocks.initTransaction).toHaveBeenCalledOnce()
     expect(mocks.commitTransaction).toHaveBeenCalledOnce()
     expect(mocks.killTransaction).not.toHaveBeenCalled()
-    expect(payload.create).toHaveBeenCalledWith(expect.objectContaining({ collection: 'products', locale: 'en', req: expect.any(Object) }))
-    expect(payload.update).toHaveBeenCalledWith(expect.objectContaining({ collection: 'products', id: 10, locale: 'bn', req: expect.any(Object) }))
+    expect(payload.create).toHaveBeenCalledWith(expect.objectContaining({ collection: 'products', req: expect.any(Object) }))
+    expect(payload.create).toHaveBeenCalledOnce()
+    expect(payload.update).not.toHaveBeenCalled()
   })
 
   it('rolls back the whole import when a write fails', async () => {

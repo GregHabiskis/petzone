@@ -8,6 +8,10 @@ PetZone is a bilingual Bangladesh pet-commerce and care website. It combines pro
 
 - Guest checkout and guest order tracking are forbidden. Do not add bypasses.
 - Checkout and order creation require a valid Payload-authenticated user from secure HTTP-only cookies.
+- Bank transfer is temporarily disabled. Checkout and storefront APIs accept only bKash and cash on delivery; retain the historical Payload enum value so old orders remain readable.
+- Do not claim prescription upload, verification, or approval exists. The product schema may retain informational prescription metadata, but no customer upload/approval workflow is implemented.
+- Brevo is the planned final email phase. Do not add another transactional, marketing, newsletter, or password-reset delivery provider first.
+- GA4, Meta Pixel, and GTM load only after affirmative analytics consent. When GTM is configured it is the single loader; configure GA4/Meta inside GTM rather than double-loading direct scripts.
 - Every button and button-style CTA uses `#EE5F27` with white text. This brand choice has a documented 3.33:1 normal-text contrast tradeoff; retain bold labels and visible focus rings.
 - Cart count badge uses `--light-red` (`#FF6B6B`, `oklch(74% .14 22)` in dark mode) with white text, not the orange button color — it must contrast against the Coral `#EE5F27` cart button.
 - Keep the exact primary menu labels and order in `src/components/header.tsx`.
@@ -81,22 +85,27 @@ Cold development compilation can exceed 60 seconds. `scripts/smoke-routes.mjs` d
 - `src/lib/coupons.ts` owns pure coupon/discount calculations; route handlers perform Payload lookup/auth/locking.
 - `src/lib/product-csv.ts` owns the stable CSV schema, parser, serializer, row validation, and error CSV.
 - `src/lib/admin-product-csv.ts` owns staff checks, relation resolution, dry-run planning, and transactional SKU upsert.
-- Current storefront catalog/search previews use `src/lib/data.ts` static fixtures. Do not claim they are live CMS data until a Payload-backed catalog reader is implemented.
+- `src/lib/storefront-products.ts` is the live Payload-backed product/brand reader and localized storefront mapper.
+- `src/lib/storefront-content.ts` is the published Payload Page/Post reader. About, legal pages, blog listing/articles, and homepage care-guide previews use it.
+- `src/lib/storefront-settings.ts` exposes safe public Site Settings values to the storefront; `src/lib/tracking.ts` extracts validated analytics IDs from IDs or pasted URLs/snippets.
+- `src/components/cms-rich-text.tsx` renders trusted Payload Lexical data. Never render `posts.contentHtml` without a strict sanitizer.
+- `src/lib/data.ts`, `src/lib/blog-data.ts`, and `src/lib/brands.ts` remain fixture/seed/test inputs, not the production catalog or blog source.
 
 ## Payload and Supabase
 
 Collections are configured in `src/payload.config.ts`:
 
-- `users`: auth, profile, roles (`customer`, `editor`, `admin`); only staff can access Payload Admin.
+- `users`: staff auth with `editor` and `admin` roles; only staff can access Payload Admin.
+- `customers`: storefront auth using the dedicated customer session cookie; hidden from Payload Admin.
 - `media`: uploads stored through Supabase's S3-compatible endpoint.
 - `brands`, `categories`: localized taxonomy.
-- `products`: localized product/SEO/details, variants, relationships, required unique SKU, stock/status.
+- `products`: localized product/SEO/details, simple/variable product type, attributes, featured ordering, variant option JSON, variant image, required SKU/price/weight/stock, relationships, and status.
 - `pages`: localized managed content for main site pages (Homepage, About, Vet Care Center, Return & Refund Policy, Terms & Conditions, Privacy Policy, Offer Zone). Seeded via `scripts/seed-all.ts`.
 - `posts`: localized blog content. 20 Bangla blog posts seeded from `src/lib/blog-data.ts` via `scripts/seed-all.ts`.
 - `orders`, `appointments`: authenticated commerce/service records.
 - `coupons`: staff-managed rules; no public collection read.
 - `reviews`: authenticated customer reviews keyed by product slug.
-- `site-settings`: global navigation/contact/SEO settings.
+- `site-settings`: public-read/staff-update global announcement, logo, contact, footer, analytics consent/tracking IDs, navigation data, and default SEO. The exact primary menu remains code-owned and must not be overridden by this global.
 
 `postgresAdapter` uses `push: false`. Schema changes are migration-only. Never turn development schema push back on against the shared Supabase database.
 
@@ -110,7 +119,9 @@ Migrations live under `src/migrations/` and are registered by `src/migrations/in
 6. Apply with `pnpm exec payload migrate`.
 7. Run `pnpm exec payload migrate:status` and Supabase security/performance advisors.
 
-The coupon/order-snapshot, required-product-SKU, move-customers-out-of-admin, add-reviews-locked-docs, and add-order-idempotency-and-review-uniqueness migrations are applied to the current Supabase project. A former Payload `dev` schema-push record was reconciled before migration-driven mode was locked. The `preferred_at` → `pet_weight` rename (applied out-of-band earlier) is reconciled idempotently inside the 20260723 migration.
+The coupon/order-snapshot, required-product-SKU, move-customers-out-of-admin, reviews, order-idempotency, cancellation-stock/version, bKash transaction uniqueness, variable-product catalog, variant-image, and global variant-SKU migrations are applied to the current Supabase project. `20260725_110600_add_variable_product_catalog` and `20260725_120000_add_variant_image_id` were reconstructed in Git after their already-applied live schema was discovered. `20260726_153000_enforce_global_variant_skus` is Payload batch 12 and adds variant checks, normalized parent SKU uniqueness, cross-table SKU collision triggers, and the order-item variant FK.
+
+Supabase currently reports many Payload-managed tables in `public` without RLS and reports `pz_fix_lexical_node` with a mutable `search_path`. Do not blanket-enable RLS without first auditing Data API grants and Payload's direct database role; enabling RLS without compatible policies can break the application. Always surface and review these advisors during production hardening.
 
 ## Product CSV architecture
 
@@ -130,7 +141,7 @@ The fixed column order is exported by `PRODUCT_CSV_HEADERS` in `src/lib/product-
 - price, compare-at price, stock, and weight;
 - brand/category IDs and pet types;
 - existing media IDs only;
-- validated `variants_json`;
+- validated `variants_json` with localized names, SKU, price, compare-at price, stock, and effective weight; the stable top-level CSV header order must not change;
 - localized ingredient, usage, storage, safety, SEO title/description;
 - origin, prescription flag, and canonical URL.
 
@@ -169,6 +180,9 @@ Blank status defaults to `draft`. Unknown/ambiguous brand, category, or media re
 ## Commerce invariants
 
 - Rebuild cart line prices and weights from the server catalog; ignore submitted prices/discounts/totals.
+- Variable products require an explicit variant selection. Cart/order requests send only parent identifier, stable variant row ID, and quantity; variant price, SKU, weight, option label, and stock are rebuilt from Payload.
+- Product and variant SKUs are unique case-insensitively across both tables. PostgreSQL checks and advisory-locking triggers are the final authority.
+- Variant inventory decrements under the parent product advisory lock because Payload updates the product's complete variants array. Do not use per-variant locks unless writes become atomic direct-row SQL updates.
 - Home-delivery shipping is calculated by total weight; local pickup is zero.
 - Coupon discount applies to eligible merchandise before shipping.
 - bKash fee is exactly `(discounted subtotal + shipping) × 1.85%`, rounded by the shared helper.
@@ -181,7 +195,8 @@ Blank status defaults to `draft`. Unknown/ambiguous brand, category, or media re
 
 ## Cart and URL conventions
 
-- Cart data is persisted under `petzone-cart-v1`; the restore read must complete before any write (hydration-gated in `store-provider.tsx`), and persisted entries are shape-validated before rendering. Order-time IDs are revalidated server-side against the Payload catalog.
+- Cart data is persisted under `petzone-cart-v2`; the restore read must complete before any write (hydration-gated in `store-provider.tsx`), and persisted product/variant entries are shape-validated before rendering. Order-time IDs are revalidated server-side against the Payload catalog.
+- Cart line identity is parent product ID plus optional stable variant row ID. Different variants of one product must never merge.
 - `addToCart` opens the global cart drawer for immediate feedback.
 - Drawer dismissal supports close button, backdrop, Escape, and focus restoration; keep its focus trap and reduced-motion behavior.
 - URL search parameters are the sole durable shop-filter state. Use `router.replace(..., { scroll: false })`, preserve unrelated parameters, and let refresh/back/forward reproduce the same results.
@@ -253,7 +268,7 @@ Set `output: 'standalone'` in `next.config.ts` — enabled by default (no `NETLI
 
 ## Current implementation status and deferred work
 
-Implemented: stable route smoke loop; migration-only Payload startup; cart drawer and upsells; checkout coupon UI and authoritative totals; coupon collection/order snapshots and applied migrations; URL catalog filters/price controls; predictive search; card action spacing; trust-bar theme toggle; staff-only transactional CSV UI/routes; generated Payload types/import map; design-system addendum.
+Implemented: stable route smoke loop; migration-only Payload startup; live Payload product/brand catalog and predictive search; cart drawer and upsells; checkout coupon UI and authoritative totals; bKash/COD checkout with bank transfer disabled; consent-gated GA4/Meta/GTM; published CMS About/legal/blog rendering; CMS announcement/logo/contact/footer consumption; Lexical product descriptions/details; product gallery and Product JSON-LD; simple/variable product schema reconciliation; variant-aware cart, checkout, authoritative pricing/weight/stock and order snapshots; staff-only transactional CSV UI/routes; generated Payload types/import map; design-system addendum.
 
 - `.product-packs` was removed from CSS and homepage — it was overlapping the hero image.
 - `.field-error` (red, 13px, block below input) for per-field validation messages; `.status-error` for error-variant `.status-message`.
@@ -274,10 +289,10 @@ Configured in `src/payload.config.ts` with all rich-text features: bold, italic,
 - DB column migrated from `preferred_at` → `pet_weight`.
 - Validation errors now return the first field-specific message (e.g. "Owner name must be at least 2 characters") instead of the generic "Please check the appointment details." The frontend displays `.field-error` messages below each invalid input and applies `aria-invalid`.
 
-### Product description section
-- `Product` type in `src/lib/commerce.ts` has an optional `description` (localized `{ en, bn }`).
-- Static fixture products in `src/lib/data.ts` include localized descriptions.
-- Product detail page renders the description in a dedicated `content-copy` section below the product hero, with English text followed by Bangla on a separate `<p lang="bn">` line.
+### Product presentation and variants
+- Product detail pages use live Payload data, all populated product images, CMS alt text, Lexical English/Bangla descriptions, ingredients, usage, storage, origin, safety information, SKU, reviews, related products, and Product/Offer JSON-LD.
+- Variable product cards show `From` pricing and route customers to explicit option selection. Cart line identity and checkout payloads include stable variant row IDs.
+- The live schema also stores product attributes, variant option combinations, and variant-specific images. Complete option/image presentation and variant-aware cancellation restoration still require final integration coverage.
 
 ### Reviews collection (`reviews`)
 - Slug: `reviews`. Fields: `customer` (required relationship to `customers`, update-locked), `productSlug` (text, indexed), `rating` (number, 1–5), `comment` (textarea).
@@ -298,9 +313,126 @@ Configured in `src/payload.config.ts` with all rich-text features: bold, italic,
 - **Pages**: 7 managed pages created (Homepage, About Us, Vet Care Center, Return & Refund Policy, Terms & Conditions, Privacy Policy, Offer Zone) with English + Bengali content in Lexical format.
 - Seed script: `scripts/seed-all.ts` — run with `SEED_ADMIN_PASSWORD='…' pnpm dlx tsx --env-file=.env.local scripts/seed-all.ts`. The admin password is never stored in the repo.
 
+## Implementation roadmap and TODO
+
+Work in this order. Do not start Brevo until every preceding phase is stable. A phase is complete only after focused tests, the full suite, typecheck, lint, build, migration status where applicable, and relevant route verification pass.
+
+### 1. Immediate payment, claims, and analytics corrections — COMPLETE
+
+- [x] Remove bank transfer from checkout UI.
+- [x] Reject `bank_transfer` in order creation and coupon-preview schemas while retaining the historical Payload enum.
+- [x] Remove homepage prescription upload, verification, and approval claims.
+- [x] Accept GA4, Meta Pixel, and GTM IDs or pasted tracking URLs/snippets through Site Settings.
+- [x] Require affirmative analytics consent before loading any tracker.
+- [x] Use GTM as the only loader whenever a GTM ID is configured.
+- [x] Add typed ecommerce analytics events for product views, searches, add/remove cart, checkout, and confirmed purchases without sending customer PII.
+
+### 2. CMS content authority — IN PROGRESS
+
+- [x] Read live Payload products and brands for storefront catalog, search, offers, recommendations, and sitemap products.
+- [x] Render Payload About, legal pages, blog listing/articles, homepage post previews, announcement, logo, contact data, footer rich text, and analytics settings.
+- [x] Render product Lexical descriptions, ingredients, usage, storage, origin, safety information, gallery media, SKU, SEO metadata, and Product/Offer JSON-LD.
+- [x] Add constrained localized Page hero and layout blocks: rich text, media/text, CTA, feature cards, product archive, post archive, notice, and fixed application slots.
+- [ ] Add/seed Page documents for Shop, Brands, Blog, Cart, Checkout, Account, Orders, Tracking, Registration, and optional product-detail surrounding copy.
+- [ ] Convert Home, Vet Care, Shop, Brands, Offer Zone, Cart, Checkout, Account, Orders, Tracking, and Registration editorial copy to CMS-controlled slots while keeping business logic in code.
+- [ ] Add structured Site Settings footer columns, footer tagline/copyright, and allowlisted localized UI-copy keys; never let CMS override the locked primary menu.
+- [ ] Add localized Post category and migrate complete article bodies before removing fixture fallback data.
+- [ ] Keep `contentHtml` ignored until it is removed or rendered through a strict sanitizer.
+- [ ] Add shared Page/Post/Site Settings metadata mapping, canonical validation, real sitemap timestamps, and `noindex` for authenticated/utility routes.
+
+### 3. Variable products and inventory — IN PROGRESS
+
+- [x] Reconstruct the already-applied variable-product and variant-image migrations in Git.
+- [x] Preserve `productType`, attributes, featured ordering, variant option JSON, variant image, price, compare-at price, weight, stock, and stable row IDs.
+- [x] Require explicit variant selection and use parent-plus-variant cart line identity.
+- [x] Send only parent identifier, variant row ID, and quantity to order/coupon routes.
+- [x] Rebuild variant SKU, label, price, weight, and stock server-side.
+- [x] Decrement variant inventory under the parent product advisory lock and snapshot variant identity on orders.
+- [x] Enforce normalized parent SKU uniqueness, cross-table product/variant collision checks, variant constraints, and order-item variant FK in Payload batch 12.
+- [ ] Present structured option groups and selected combinations instead of a single flattened variant label.
+- [ ] Switch the main gallery image when a selected variant has a variant-specific image.
+- [ ] Include variant options and image references in stable `variants_json` CSV validation/round trips without changing top-level headers.
+- [ ] Revalidate and reprice the complete cart again inside acquired advisory locks before decrementing stock.
+- [ ] Restore selected variant stock atomically on cancellation; keep `cancelled` terminal and prevent double restoration.
+- [ ] Add PostgreSQL integration coverage for concurrent variant checkout, rollback, cancellation, and SKU collisions.
+
+### 4. Customer profile and authentication — PENDING
+
+- [ ] Disable generic customer update/delete paths that could bypass custom validation; keep storefront mutations under `/api/store/account/*`.
+- [ ] Add profile editing for first name, last name, phone, email, and preferred locale.
+- [ ] Keep normalized phone and Payload username synchronized atomically.
+- [ ] Require current password for phone or email changes and clear verification state when email changes.
+- [ ] Add authenticated password change with current-password verification, session revocation, and one rotated replacement session.
+- [ ] Add route-specific CSRF, bounded-body, rate-limit, validation, ownership, and secret-leakage tests.
+- [ ] Defer forgot/reset-password delivery until the final Brevo phase; never return or log reset tokens.
+
+### 5. Multiple saved addresses — PENDING
+
+- [ ] Add a `customer-addresses` collection with customer ownership, label, recipient, phone, address, instructions, and default flag.
+- [ ] Add a partial unique index allowing at most one default address per customer.
+- [ ] Backfill each customer's current embedded address as their initial default before removing legacy fields.
+- [ ] Add authenticated address list/create/update/delete/default routes with same-site checks, body limits, rate limits, and customer scoping.
+- [ ] Limit customers to 10 addresses and promote another address when the default is deleted.
+- [ ] Add account address-book UI and checkout saved-address selection.
+- [ ] Resolve selected address server-side and copy it into the immutable order contact snapshot.
+- [ ] Remove legacy customer address columns only after backfill and checkout migration are verified.
+
+### 6. Orders, audit events, and courier tracking — PENDING
+
+- [ ] Add protected, customer-scoped `/orders/[orderNumber]` details with item, variant, discount, shipping, fee, payment, address, and timeline information.
+- [ ] Return the same 404 behavior for nonexistent and non-owned orders.
+- [ ] Add URL-driven order-history pagination and explicit cancelled-order presentation.
+- [ ] Make order identity, customer, contact, items, prices, coupon, shipping, payment method, totals, acceptance timestamps, and stock-restoration fields immutable after creation.
+- [ ] Disable destructive order deletion; retain operational/financial history according to the final retention policy.
+- [ ] Add append-only `order-events` for status, payment, fulfillment, actor, source, note, visibility, and occurrence time.
+- [ ] Add a controlled staff workflow route with legal transition validation, required cancellation/failure/refund reasons, advisory locking, events, and atomic stock behavior.
+- [ ] Add courier name/service, tracking number, HTTPS tracking URL, estimated delivery, shipped timestamp, and delivered timestamp.
+- [ ] Add customer-visible timeline and validated courier-link components.
+
+### 7. Preview, revalidation, and CMS authoring — PENDING
+
+- [ ] Add staff-authenticated preview and exit-preview routes; never enable drafts from an unauthenticated query parameter.
+- [ ] Configure Page/Post/Product preview URLs and responsive Payload preview breakpoints.
+- [ ] Add a staff-only storefront admin bar with edit links and preview state; never infer staff status from customer auth.
+- [ ] Add publish/update/delete revalidation hooks for Pages, Posts, Products, Brands, and Site Settings.
+- [ ] Ensure draft saves never invalidate or leak into public cached output.
+- [ ] Reuse production readers/renderers in preview rather than creating a second rendering path.
+
+### 8. Notification outbox readiness — PENDING
+
+- [ ] Add immutable notification intents with unique event keys, kind, customer, order/event relations, channel, template key, locale, policy, and suppression reason.
+- [ ] Create intents in the same transaction as order/account events.
+- [ ] Mark pre-provider intents `held` or `suppressed`; never silently send historical intents when Brevo is enabled.
+- [ ] Define transactional templates and event payloads without adding delivery code or another provider.
+- [ ] Keep marketing/newsletter consent separate from required transactional messages and analytics consent.
+
+### 9. Brevo email — FINAL PHASE
+
+- [ ] Add Brevo only after phases 1–8 pass production-like verification.
+- [ ] Keep Brevo credentials server-only and add environment-variable names without committing values.
+- [ ] Implement transactional order, payment, fulfillment, security, verification, and password-reset templates.
+- [ ] Implement explicit-opt-in marketing and newsletter subscription management with unsubscribe handling.
+- [ ] Add delivery worker, retries, idempotency, provider message IDs, bounce/complaint/delivery webhooks, and suppression handling.
+- [ ] Add verified-email workflow and generic-response forgot-password/reset-password routes.
+- [ ] Prevent customer PII, bKash data, passwords, tokens, or unrestricted order data from entering logs.
+
+### 10. Security, testing, and deployment gates — CONTINUOUS
+
+- [ ] Audit Supabase Data API grants before changing RLS; do not blanket-enable RLS on Payload tables.
+- [ ] Fix `pz_fix_lexical_node` search path through a reviewed migration.
+- [ ] Review performance advisors individually; do not remove Payload-generated indexes without query evidence.
+- [ ] Replace the in-memory rate limiter before any multi-instance/serverless production scale-out.
+- [ ] Add authenticated browser checkout, customer account, address, order-detail, admin workflow, CSV round-trip, and preview tests.
+- [ ] Verify 360, 390, 430, 600, 768, 820, 1024, 1366, 1440, and 1920 px in light and dark mode.
+- [ ] Run the complete quality workflow and exactly one production smoke server before every deployment.
+
 Still deployment-dependent or intentionally deferred:
 
-- Storefront products/search still use static fixtures rather than a live Payload catalog endpoint.
+- CMS editing is live for About/legal/blog/shared settings and product details. Home, Vet Care, Shop, Brands, Offer Zone, Cart, Checkout, Account, Orders, Tracking, and Registration still contain code-owned page-shell/editorial copy; add constrained CMS blocks/application slots without moving authentication, pricing, payment, or inventory behavior into CMS.
+- Finish variant option/image presentation, variant-specific tests, and variant-aware cancellation stock restoration before declaring variable products production-complete.
+- Profile editing, authenticated password change, multiple saved addresses, protected order details, immutable order/payment events, and courier tracking are pending.
+- Preview/draft routes, revalidation hooks, staff storefront admin bar, constrained layout blocks, and notification outbox are pending.
+- Brevo transactional, marketing, newsletter, verification, and password-reset email is intentionally the final phase.
 - Full authenticated browser order placement and Payload Admin CSV round-trip require valid local staff/customer credentials and controlled test records.
 - Production responsive/browser verification must cover 360, 390, 430, 600, 768, 820, 1024, 1366, 1440, and 1920 px in light/dark mode.
-- Supabase advisors contain legacy/public-schema informational warnings outside this change; review them before production hardening rather than deleting Payload-generated indexes blindly.
+- Supabase RLS/search-path and legacy performance advisors require a dedicated grants/policy audit; do not delete Payload-generated indexes or bulk-enable RLS blindly.

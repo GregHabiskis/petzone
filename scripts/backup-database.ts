@@ -43,6 +43,7 @@ async function main() {
         collection: slug as never,
         limit: 1000,
         pagination: false,
+        locale: 'all',
         overrideAccess: true,
         depth: 0,
       })
@@ -62,6 +63,7 @@ async function main() {
   const stats = await import('node:fs').then((fs) => fs.promises.stat(filePath))
   console.log(`\nBackup written to ${filePath}`)
   console.log(`Size: ${(stats.size / 1024 / 1024).toFixed(2)} MB`)
+  process.exit(0)
 }
 
 main().catch((error) => {

@@ -1,47 +1,36 @@
 import type { Metadata } from 'next'
-import type { LocalizedText, Product } from './commerce'
-
-export type ProductSeoLocale = keyof LocalizedText
+import type { Product } from './commerce'
+import { normalizeCanonical } from './metadata'
 
 const DEFAULT_META_DESCRIPTION_FALLBACK =
   'Shop authentic pet products at Pet Zone Bangladesh. Shop now!'
 
-function pickLocalized(
-  value: LocalizedText | string | null | undefined,
-  locale: ProductSeoLocale,
-): string {
-  if (typeof value === 'string') return value.trim()
-  if (!value) return ''
-  return (value[locale] || value.en || value.bn || '').trim()
-}
+const plainText = (value: string | null | undefined): string => value?.trim() || ''
 
 export function productMetaTitle(
   product: Pick<Product, 'name' | 'seo'>,
-  locale: ProductSeoLocale = 'en',
 ): string {
-  const override = pickLocalized(product.seo?.title, locale)
+  const override = plainText(product.seo?.title)
   if (override) return override
-  const title = pickLocalized(product.name, locale)
+  const title = plainText(product.name)
   return title ? `${title} - Buy Online on Pet Zone` : 'Buy Online on Pet Zone'
 }
 
 export function productMetaDescription(
   product: Pick<Product, 'shortDescription' | 'seo'>,
-  locale: ProductSeoLocale = 'en',
 ): string {
-  const override = pickLocalized(product.seo?.description, locale)
+  const override = plainText(product.seo?.description)
   if (override) return override
-  const short = pickLocalized(product.shortDescription, locale)
+  const short = plainText(product.shortDescription)
   return short ? `${short} Shop now!` : DEFAULT_META_DESCRIPTION_FALLBACK
 }
 
 export function productPageMetadata(
   product: Pick<Product, 'name' | 'shortDescription' | 'slug' | 'image' | 'seo'>,
-  locale: ProductSeoLocale = 'en',
 ): Metadata {
-  const title = productMetaTitle(product, locale)
-  const description = productMetaDescription(product, locale)
-  const canonical = product.seo?.canonical?.trim() || `/product/${product.slug}`
+  const title = productMetaTitle(product)
+  const description = productMetaDescription(product)
+  const canonical = normalizeCanonical(product.seo?.canonical, `/product/${product.slug}`)
   const ogImage = product.seo?.image?.trim() || product.image
 
   return {

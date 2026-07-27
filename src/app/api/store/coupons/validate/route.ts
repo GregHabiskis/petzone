@@ -10,9 +10,9 @@ import { isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 
 const schema = z.object({
   code: z.string().trim().min(1).max(64),
-  items: z.array(z.object({ productId: z.string().trim().min(1).max(100), quantity: z.number().int().min(1).max(99) })).min(1).max(50),
+  items: z.array(z.object({ productId: z.string().trim().min(1).max(100), variantId: z.string().trim().min(1).max(100).optional(), quantity: z.number().int().min(1).max(99) })).min(1).max(50),
   shippingMethod: z.enum(['home_delivery', 'local_pickup']).default('home_delivery'),
-  paymentMethod: z.enum(['bkash', 'bank_transfer', 'cash_on_delivery']).default('bkash'),
+  paymentMethod: z.enum(['bkash', 'cash_on_delivery']).default('bkash'),
 })
 
 export async function POST(request: Request) {

@@ -1,12 +1,14 @@
-import Image from 'next/image'
 import { notFound } from 'next/navigation'
+import { CMSRichText } from '@/components/cms-rich-text'
 import { ProductCard } from '@/components/product-card'
+import { ProductGallery, type GalleryImage } from '@/components/product-gallery'
 import { ProductPurchaseAction } from '@/components/product-purchase-action'
 import { ProductReviews } from '@/components/product-reviews'
+import { ProductViewTracker } from '@/components/product-view-tracker'
 import { formatBDT } from '@/lib/commerce'
 import { getCurrentUser } from '@/lib/current-user'
 import { productPageMetadata } from '@/lib/product-seo'
-import { getStorefrontProductBySlug, getStorefrontProducts } from '@/lib/storefront-products'
+import { getStorefrontProductBySlug, getStorefrontProductDocuments, getStorefrontProducts } from '@/lib/storefront-products'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,36 +20,39 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const [{ user }, product, products] = await Promise.all([
+  const [{ user }, product, products, documents] = await Promise.all([
     getCurrentUser(),
     getStorefrontProductBySlug(slug),
     getStorefrontProducts(),
+    getStorefrontProductDocuments(slug),
   ])
-  if (!product) notFound()
+  if (!product || !documents) notFound()
+  const images = documents.images.flatMap<GalleryImage>((image) => typeof image === 'object' && image.url ? [{ id: String(image.id), url: image.url, ...(image.sizes?.thumbnail?.url ? { thumbnailURL: image.sizes.thumbnail.url } : {}), alt: image.alt || product.name, ...(image.width ? { width: image.width } : {}), ...(image.height ? { height: image.height } : {}) }] : [])
   const related = products
     .filter((candidate) => candidate.id !== product.id && (candidate.category === product.category || candidate.brand === product.brand))
     .slice(0, 4)
 
   return (
     <>
+      <ProductViewTracker product={product} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: product.name, image: images.map((image) => image.url), description: product.shortDescription || product.description, sku: product.sku, brand: { '@type': 'Brand', name: product.brand }, offers: { '@type': 'Offer', priceCurrency: 'BDT', price: product.price, availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: `${process.env.NEXT_PUBLIC_SITE_URL}/product/${product.slug}`, itemCondition: 'https://schema.org/NewCondition' } }).replaceAll('<', '\\u003c') }} />
       <section className="section shell">
         <div className="vet-feature product-detail-image">
-          <div className="vet-image"><Image src={product.image} alt={product.name.en} fill sizes="(max-width:767px) 100vw,50vw" style={{ objectFit: 'contain' }} /></div>
+          <ProductGallery images={images} productName={product.name} />
           <div className="vet-copy">
             <p className="eyebrow">{product.brand}</p>
-            <h1>{product.name.en}</h1>
-            <p lang="bn">{product.name.bn}</p>
+            <h1>{product.name}</h1>
             <h2>{formatBDT(product.price)}</h2>
+            <p>SKU: {product.sku}</p>
             <p className={product.inStock ? 'stock' : 'out'}>{product.inStock ? 'In stock · usually ships in 1–2 days' : 'Out of stock'}</p>
             {product.compareAtPrice ? <p className="compare-price"><del>{formatBDT(product.compareAtPrice)}</del></p> : null}
-            {product.shortDescription ? <p>{product.shortDescription.en}</p> : null}
-            {product.shortDescription?.bn ? <p lang="bn">{product.shortDescription.bn}</p> : null}
+            {product.shortDescription ? <p>{product.shortDescription}</p> : null}
             <ProductPurchaseAction product={product} />
             <p><a href="https://wa.me/88001787101001">Need help choosing? Chat with Pet Zone.</a></p>
           </div>
         </div>
       </section>
-      {product.description ? <section className="section shell content-copy"><h2>Product description</h2><p>{product.description.en}</p><p lang="bn">{product.description.bn}</p></section> : null}
+      <section className="section shell content-copy"><h2>Product description</h2><CMSRichText data={documents.description} />{documents.details?.ingredients ? <><h2>Ingredients</h2><CMSRichText data={documents.details.ingredients} /></> : null}{documents.details?.usage ? <><h2>Usage</h2><CMSRichText data={documents.details.usage} /></> : null}{documents.details?.storage ? <><h2>Storage</h2><CMSRichText data={documents.details.storage} /></> : null}{documents.details?.origin ? <><h2>Origin</h2><p>{documents.details.origin}</p></> : null}{documents.details?.safetyNote ? <><h2>Safety information</h2><p>{documents.details.safetyNote}</p></> : null}</section>
       {related.length > 0 ? <section className="section shell"><div className="section-heading"><div><p className="eyebrow">YOU MAY ALSO LIKE</p><h2>Related products</h2></div></div><div className="product-grid">{related.map((item) => <ProductCard key={item.id} product={item} />)}</div></section> : null}
       <section className="section shell product-reviews"><ProductReviews productSlug={product.slug} isAuthenticated={Boolean(user)} /></section>
     </>

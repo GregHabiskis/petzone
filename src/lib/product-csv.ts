@@ -14,9 +14,6 @@ export const PRODUCT_CSV_MAX_ROWS = 2_000
 export const PRODUCT_CSV_RELATION_DELIMITER = '|'
 
 type RelationValue = string | number | { id?: string | number } | null | undefined
-type LocalizedValue = { en?: unknown; bn?: unknown } | string | null | undefined
-
-// Payload returns locale-dependent nested values that are normalized at this boundary.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ProductForCSV = Record<string, any>
 
@@ -24,10 +21,6 @@ function relationID(value: RelationValue): string {
   if (value == null) return ''
   if (typeof value === 'object') return value.id == null ? '' : String(value.id)
   return String(value)
-}
-
-function localized(value: LocalizedValue, locale: 'en' | 'bn'): unknown {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value[locale] : value
 }
 
 function content(value: unknown): string {
@@ -48,24 +41,26 @@ function rowFor(product: ProductForCSV): unknown[] {
   const details = product.details || {}
   const seo = product.seo || {}
   const variants = Array.isArray(product.variants) ? product.variants.map((variant: ProductForCSV) => ({
-    name_en: localized(variant.name, 'en') ?? '',
-    name_bn: localized(variant.name, 'bn') ?? '',
+    name_en: variant.name ?? '',
+    name_bn: '',
     sku: variant.sku ?? '',
     price: variant.price ?? null,
+    compare_at_price: variant.compareAtPrice ?? null,
     stock: variant.stock ?? null,
+    weight_grams: variant.weightGrams ?? product.weightGrams ?? null,
   })) : []
   return [
-    product.sku, product.slug, product.status, localized(product.name, 'en'), localized(product.name, 'bn'),
-    localized(product.description, 'en'), localized(product.description, 'bn'), localized(product.shortDescription, 'en'), localized(product.shortDescription, 'bn'), product.price,
+    product.sku, product.slug, product.status, product.name, '',
+    product.description, '', product.shortDescription, '', product.price,
     product.compareAtPrice, product.stock, product.weightGrams, relationID(product.brand),
     (product.categories || []).map(relationID).join(PRODUCT_CSV_RELATION_DELIMITER),
     (product.petTypes || []).join(PRODUCT_CSV_RELATION_DELIMITER),
     (product.images || []).map(relationID).join(PRODUCT_CSV_RELATION_DELIMITER), JSON.stringify(variants),
-    localized(details.ingredients, 'en'), localized(details.ingredients, 'bn'), localized(details.usage, 'en'),
-    localized(details.usage, 'bn'), localized(details.storage, 'en'), localized(details.storage, 'bn'),
-    localized(details.safetyNote, 'en'), localized(details.safetyNote, 'bn'), details.origin,
-    details.prescriptionRequired ? 'true' : 'false', localized(seo.title, 'en'), localized(seo.title, 'bn'),
-    localized(seo.description, 'en'), localized(seo.description, 'bn'), seo.canonical,
+    details.ingredients, '', details.usage,
+    '', details.storage, '',
+    details.safetyNote, '', details.origin,
+    details.prescriptionRequired ? 'true' : 'false', seo.title, '',
+    seo.description, '', seo.canonical,
   ]
 }
 
@@ -119,16 +114,23 @@ function relation(value: string, available: ProductCSVRelation[], field: string)
   return matches[0].id
 }
 
-function variantsValue(value: string): ProductForCSV[] {
+function variantsValue(value: string, parentWeight: number): ProductForCSV[] {
   let variants: unknown
   try { variants = JSON.parse(value || '[]') } catch { throw new Error('variants_json must be valid JSON') }
   if (!Array.isArray(variants)) throw new Error('variants_json must be an array')
   return variants.map((entry, index) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`variant ${index + 1} must be an object`)
     const variant = entry as ProductForCSV
-    const price = numberValue(String(variant.price ?? ''), { min: 0 }, `variant ${index + 1} price`)
-    const stock = numberValue(String(variant.stock ?? ''), { integer: true, min: 0 }, `variant ${index + 1} stock`)
-    return { name: { en: String(variant.name_en ?? ''), bn: String(variant.name_bn ?? '') }, sku: String(variant.sku ?? ''), price, stock }
+    const name = String(variant.name_en ?? '').trim()
+    const sku = String(variant.sku ?? '').trim()
+    if (!name) throw new Error(`variant ${index + 1} name_en is required`)
+    if (!sku) throw new Error(`variant ${index + 1} SKU is required`)
+    const price = numberValue(String(variant.price ?? ''), { required: true, min: 0 }, `variant ${index + 1} price`)
+    const compareAtPrice = numberValue(String(variant.compare_at_price ?? ''), { min: 0 }, `variant ${index + 1} compare_at_price`)
+    const stock = numberValue(String(variant.stock ?? ''), { required: true, integer: true, min: 0 }, `variant ${index + 1} stock`)
+    const weightGrams = numberValue(String(variant.weight_grams ?? parentWeight), { required: true, integer: true, min: 1 }, `variant ${index + 1} weight_grams`)
+    if (compareAtPrice != null && price != null && compareAtPrice < price) throw new Error(`variant ${index + 1} compare_at_price must be at least its price`)
+    return { name, sku, price, compareAtPrice, stock, weightGrams }
   })
 }
 
@@ -198,23 +200,30 @@ export function parseProductCSV(input: string | Buffer, relations: ProductCSVRel
       const categories = split(record.categories).map((item) => relation(item, relations.categories, 'category'))
       const images = split(record.image_ids).map((item) => relation(item, relations.media, 'media'))
       if (!images.length) throw new Error('image_ids requires at least one existing media ID')
+      const weightGrams = numberValue(record.weight_grams, { required: true, integer: true, min: 1 }, 'weight_grams') as number
+      const variants = variantsValue(record.variants_json, weightGrams)
+      for (const variant of variants) {
+        const normalizedVariantSKU = String(variant.sku).toLocaleLowerCase()
+        if (seen.has(normalizedVariantSKU)) throw new Error(`duplicate SKU "${variant.sku}" in CSV`)
+        seen.add(normalizedVariantSKU)
+      }
       const data: ProductForCSV = {
-        sku, slug: record.slug.trim(), status, name: { en: record.name_en, bn: record.name_bn },
-        description: { en: lexicalText(record.description_en), bn: lexicalText(record.description_bn) },
-        shortDescription: { en: record.short_description_en, bn: record.short_description_bn },
+        sku, slug: record.slug.trim(), status, name: record.name_en,
+        description: lexicalText(record.description_en),
+        shortDescription: record.short_description_en,
         price: numberValue(record.price, { required: true, min: 0 }, 'price'),
         compareAtPrice: numberValue(record.compare_at_price, { min: 0 }, 'compare_at_price'),
         stock: numberValue(record.stock, { required: true, integer: true, min: 0 }, 'stock'),
-        weightGrams: numberValue(record.weight_grams, { required: true, integer: true, min: 1 }, 'weight_grams'),
-        brand, categories, petTypes, images, variants: variantsValue(record.variants_json),
+        weightGrams,
+        brand, categories, petTypes, images, variants,
         details: {
-          ingredients: { en: lexicalText(record.ingredients_en), bn: lexicalText(record.ingredients_bn) },
-          usage: { en: lexicalText(record.usage_en), bn: lexicalText(record.usage_bn) },
-          storage: { en: lexicalText(record.storage_en), bn: lexicalText(record.storage_bn) },
-          safetyNote: { en: record.safety_en, bn: record.safety_bn }, origin: record.origin,
+          ingredients: lexicalText(record.ingredients_en),
+          usage: lexicalText(record.usage_en),
+          storage: lexicalText(record.storage_en),
+          safetyNote: record.safety_en, origin: record.origin,
           prescriptionRequired: ['true', '1', 'yes'].includes(record.prescription_required.toLowerCase()),
         },
-        seo: { title: { en: record.seo_title_en, bn: record.seo_title_bn }, description: { en: record.seo_description_en, bn: record.seo_description_bn }, canonical: record.canonical },
+        seo: { title: record.seo_title_en, description: record.seo_description_en, canonical: record.canonical },
       }
       if (record.prescription_required && !['true', 'false', '1', '0', 'yes', 'no'].includes(record.prescription_required.toLowerCase())) throw new Error('prescription_required must be true or false')
       rows.push({ row, sku, data })

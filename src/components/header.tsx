@@ -13,7 +13,7 @@ const nav = [
   ['Offer Zone', '/offer-zone'], ['Cat', '/shop?pet=Cat'], ['Dog', '/shop?pet=Dog'], ['Bird', '/shop?pet=Bird'], ['Rabbit', '/shop?pet=Rabbit'], ['Fish', '/shop?pet=Fish'], ['Shop By Brands', '/brands'], ['Vet Care Center', '/vet-care'], ['Blog', '/blog'],
 ]
 
-export function Header({ products = [] }: { products?: Product[] }) {
+export function Header({ products = [], announcement, logo }: { products?: Product[]; announcement?: string; logo?: string }) {
   const { cart, openCartDrawer } = useStore()
   const [open, setOpen] = useState(false)
   const [isDark, setIsDark] = useState(false)
@@ -35,11 +35,11 @@ export function Header({ products = [] }: { products?: Product[] }) {
   }
 
   return <>
-    <div className="trust-bar" data-od-id="trust-bar"><span>Fast delivery across Bangladesh</span><Link href="/track-order">Track order</Link><button className="theme-toggle" type="button" aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`} aria-pressed={isDark} onClick={toggleTheme}>{isDark ? <Moon /> : <Sun />}<span>{isDark ? 'Dark' : 'Light'}</span></button></div>
+    <div className="trust-bar" data-od-id="trust-bar"><span>{announcement || 'Fast delivery across Bangladesh'}</span><Link href="/track-order">Track order</Link><button className="theme-toggle" type="button" aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`} aria-pressed={isDark} onClick={toggleTheme}>{isDark ? <Moon /> : <Sun />}<span>{isDark ? 'Dark' : 'Light'}</span></button></div>
     <header className="site-header" data-od-id="site-header">
       <div className="header-main shell">
         <button className="icon-button mobile-only" aria-label="Open menu" onClick={() => setOpen(true)}><Menu /></button>
-        <Link href="/" className="logo-link" data-od-id="header-logo"><Image src="/media/petzone-logo.png" alt="Pet Zone" width={180} height={90} priority /></Link>
+        <Link href="/" className="logo-link" data-od-id="header-logo"><Image src={logo || '/media/petzone-logo.png'} alt="Pet Zone" width={180} height={90} priority /></Link>
         <ProductSearch products={products} />
         <div className="header-actions"><Link href="/account" aria-label="Account"><UserRound /><span>Account</span></Link><button className="header-cart-button" type="button" aria-label={`Cart with ${count} items`} onClick={openCartDrawer}><ShoppingBag /><span>Cart</span>{count > 0 && <b>{count}</b>}</button></div>
       </div>

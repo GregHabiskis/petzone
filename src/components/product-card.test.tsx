@@ -8,7 +8,7 @@ vi.mock('next/link', () => ({ default: ({ href, children, ...props }: React.Anch
 
 import { ProductCard } from './product-card'
 
-const product: Product = { id: 'food', slug: 'food', name: { en: 'Pet food', bn: 'পেট ফুড' }, brand: 'Pet Zone', category: 'Cat', price: 500, weightGrams: 500, image: '/food.jpg', inStock: true }
+const product: Product = { id: 'food', slug: 'food', name: 'Pet food', brand: 'Pet Zone', category: 'Cat', price: 500, weightGrams: 500, image: '/food.jpg', inStock: true }
 
 describe('ProductCard', () => {
   it('places the commerce action in the reusable card action row', () => {

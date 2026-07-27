@@ -1,24 +1,23 @@
 import type { Metadata } from 'next'
 import { Plus_Jakarta_Sans, Noto_Sans_Bengali } from 'next/font/google'
+import { AnalyticsConsent } from '@/components/analytics-consent'
 import { Footer } from '@/components/footer'
 import { GlobalActions } from '@/components/global-actions'
 import { Header } from '@/components/header'
 import { StoreProvider } from '@/components/store-provider'
+import { siteSettingsMetadata } from '@/lib/metadata'
 import { getStorefrontProducts } from '@/lib/storefront-products'
+import { getStorefrontSettings } from '@/lib/storefront-settings'
 import '../globals.css'
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-ui' })
 const bengali = Noto_Sans_Bengali({ subsets: ['bengali'], variable: '--font-bn' })
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL!),
-  title: { default: 'Pet Zone — Pet Food, Accessories & Care in Bangladesh', template: '%s | Pet Zone' },
-  description: 'Authentic pet food, medicine, accessories and trusted vet care across Bangladesh.',
-  openGraph: { siteName: 'Pet Zone', type: 'website', locale: 'en_BD', alternateLocale: 'bn_BD' },
-  robots: { index: true, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  return siteSettingsMetadata(await getStorefrontSettings())
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const products = await getStorefrontProducts()
-  return <html lang="en" className={`${jakarta.variable} ${bengali.variable}`} suppressHydrationWarning><body><StoreProvider products={products}><Header products={products} /><main>{children}</main><Footer /><GlobalActions /></StoreProvider></body></html>
+  const [products, settings] = await Promise.all([getStorefrontProducts(), getStorefrontSettings()])
+  return <html lang="en" className={`${jakarta.variable} ${bengali.variable}`} suppressHydrationWarning><body><StoreProvider products={products}><Header products={products} announcement={settings.announcement} logo={settings.logo} /><main>{children}</main><Footer logo={settings.logo} phone={settings.contact.phone} email={settings.contact.email} content={settings.footer} settings={settings.footerSettings} /><GlobalActions whatsapp={settings.contact.whatsapp} /><AnalyticsConsent {...settings.analytics} /></StoreProvider></body></html>
 }

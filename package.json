@@ -16,6 +16,7 @@
     "payload": "payload",
     "payload:generate": "payload generate:types && payload generate:importmap",
     "payload:seed": "tsx --env-file=.env.local scripts/seed-catalog.ts",
+    "payload:import-woocommerce": "tsx --env-file=.env.local scripts/import-woocommerce.ts",
     "smoke:routes": "node scripts/smoke-routes.mjs"
   },
   "dependencies": {
@@ -45,6 +46,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
     "jsdom": "^29.1.1",
+    "read-excel-file": "6.0.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.10"

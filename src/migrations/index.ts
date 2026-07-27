@@ -7,8 +7,13 @@ import * as migration_20260723_111900_add_order_idempotency_and_review_uniquenes
 import * as migration_20260723_121200_remove_small_pets_pet_type from './20260723_121200_remove_small_pets_pet_type';
 import * as migration_20260723_160000_add_product_short_description from './20260723_160000_add_product_short_description';
 import * as migration_20260723_remove_reptile_pet_type from './20260723_remove_reptile_pet_type';
+import * as migration_20260725_110600_add_variable_product_catalog from './20260725_110600_add_variable_product_catalog';
+import * as migration_20260725_120000_add_variant_image_id from './20260725_120000_add_variant_image_id';
 import * as migration_20260726_122725_add_order_stock_fields_and_versions from './20260726_122725_add_order_stock_fields_and_versions';
 import * as migration_20260726_140000_add_bkash_transaction_id_partial_unique_index from './20260726_140000_add_bkash_transaction_id_partial_unique_index';
+import * as migration_20260726_153000_enforce_global_variant_skus from './20260726_153000_enforce_global_variant_skus';
+import * as migration_20260726_160558_add_page_hero_and_layout_blocks from './20260726_160558_add_page_hero_and_layout_blocks';
+import * as migration_20260727_073200_add_footer_post_category_and_metadata from './20260727_073200_add_footer_post_category_and_metadata';
 
 export const migrations = [
   {
@@ -57,6 +62,16 @@ export const migrations = [
     name: '20260723_remove_reptile_pet_type',
   },
   {
+    up: migration_20260725_110600_add_variable_product_catalog.up,
+    down: migration_20260725_110600_add_variable_product_catalog.down,
+    name: '20260725_110600_add_variable_product_catalog',
+  },
+  {
+    up: migration_20260725_120000_add_variant_image_id.up,
+    down: migration_20260725_120000_add_variant_image_id.down,
+    name: '20260725_120000_add_variant_image_id',
+  },
+  {
     up: migration_20260726_122725_add_order_stock_fields_and_versions.up,
     down: migration_20260726_122725_add_order_stock_fields_and_versions.down,
     name: '20260726_122725_add_order_stock_fields_and_versions',
@@ -64,6 +79,21 @@ export const migrations = [
   {
     up: migration_20260726_140000_add_bkash_transaction_id_partial_unique_index.up,
     down: migration_20260726_140000_add_bkash_transaction_id_partial_unique_index.down,
-    name: '20260726_140000_add_bkash_transaction_id_partial_unique_index'
+    name: '20260726_140000_add_bkash_transaction_id_partial_unique_index',
+  },
+  {
+    up: migration_20260726_153000_enforce_global_variant_skus.up,
+    down: migration_20260726_153000_enforce_global_variant_skus.down,
+    name: '20260726_153000_enforce_global_variant_skus',
+  },
+  {
+    up: migration_20260726_160558_add_page_hero_and_layout_blocks.up,
+    down: migration_20260726_160558_add_page_hero_and_layout_blocks.down,
+    name: '20260726_160558_add_page_hero_and_layout_blocks'
+  },
+  {
+    up: migration_20260727_073200_add_footer_post_category_and_metadata.up,
+    down: migration_20260727_073200_add_footer_post_category_and_metadata.down,
+    name: '20260727_073200_add_footer_post_category_and_metadata'
   },
 ];

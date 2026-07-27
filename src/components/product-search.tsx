@@ -29,8 +29,7 @@ export function ProductSearch({ products }: ProductSearchProps) {
     if (debouncedQuery.length < 2) return []
     const needle = debouncedQuery.toLocaleLowerCase()
     return products.filter((product) => [
-      product.name.en,
-      product.name.bn,
+      product.name,
       product.brand,
       product.category,
     ].some((value) => value.toLocaleLowerCase().includes(needle))).slice(0, MAX_RESULTS)
@@ -94,7 +93,7 @@ export function ProductSearch({ products }: ProductSearchProps) {
         >
           <Link href={`/product/${product.slug}`} onMouseDown={(event) => event.preventDefault()}>
             <Image src={product.image} alt="" width={56} height={56} />
-            <span><strong>{product.name.en}</strong><small>{product.brand}</small></span>
+            <span><strong>{product.name}</strong><small>{product.brand}</small></span>
             <b>{formatBDT(product.price)}</b>
           </Link>
         </li>)}

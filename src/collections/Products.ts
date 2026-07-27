@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { validateCanonical } from '@/lib/metadata'
 import { isStaff } from './Users'
 
 export const Products: CollectionConfig = {
@@ -24,6 +25,10 @@ export const Products: CollectionConfig = {
   fields: [
     { name: 'name', type: 'text', localized: true, required: true },
     { name: 'slug', type: 'text', unique: true, index: true, required: true },
+    { name: 'productType', type: 'select', options: ['simple', 'variable'], defaultValue: 'simple', required: true },
+    { name: 'attributes', type: 'json', admin: { description: 'Variable-product option groups, for example Color and Size with their allowed values.' } },
+    { name: 'featured', type: 'checkbox', defaultValue: false },
+    { name: 'featuredOrder', type: 'number', min: 0, admin: { condition: (_, siblingData) => Boolean(siblingData.featured) } },
     { name: 'description', type: 'richText', localized: true },
     { name: 'shortDescription', type: 'textarea', localized: true },
     { name: 'brand', type: 'relationship', relationTo: 'brands', required: true },
@@ -45,11 +50,16 @@ export const Products: CollectionConfig = {
     {
       name: 'variants',
       type: 'array',
+      maxRows: 100,
       fields: [
-        { name: 'name', type: 'text', localized: true },
-        { name: 'sku', type: 'text' },
-        { name: 'price', type: 'number' },
-        { name: 'stock', type: 'number' },
+        { name: 'name', type: 'text', localized: true, required: true },
+        { name: 'options', type: 'json', required: true, admin: { description: 'Selected attribute values for this variant, for example {"Color":"Black","Size":"Large"}.' } },
+        { name: 'sku', type: 'text', required: true },
+        { name: 'price', type: 'number', min: 0, required: true },
+        { name: 'compareAtPrice', type: 'number', min: 0 },
+        { name: 'weightGrams', type: 'number', min: 1, required: true },
+        { name: 'stock', type: 'number', min: 0, defaultValue: 0, required: true },
+        { name: 'image', type: 'relationship', relationTo: 'media' },
       ],
     },
     {
@@ -94,7 +104,7 @@ export const Products: CollectionConfig = {
           relationTo: 'media',
           admin: { description: 'Default when empty: first product image from the Images field.' },
         },
-        { name: 'canonical', type: 'text' },
+        { name: 'canonical', type: 'text', validate: validateCanonical },
       ],
     },
   ],

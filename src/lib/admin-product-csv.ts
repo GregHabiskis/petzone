@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- Payload Local API data changes shape by locale; this module validates it before writes. */
+/* eslint-disable @typescript-eslint/no-explicit-any -- Payload Local API data is validated before writes. */
 import type { Payload, PayloadRequest, TypedUser } from 'payload'
 import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
 import {
@@ -36,7 +36,7 @@ export function isSameOriginAdminRequest(request: Request): boolean {
   return allowed.has(origin)
 }
 
-async function findAll(payload: Payload, collection: 'brands' | 'categories' | 'media' | 'products', locale?: 'all') {
+async function findAll(payload: Payload, collection: 'brands' | 'categories' | 'media' | 'products') {
   const docs: ProductDocument[] = []
   let page = 1
   let hasNextPage = true
@@ -46,7 +46,6 @@ async function findAll(payload: Payload, collection: 'brands' | 'categories' | '
       depth: 0,
       limit: 500,
       page,
-      locale,
       overrideAccess: true,
     })
     docs.push(...(result.docs as ProductDocument[]))
@@ -56,21 +55,15 @@ async function findAll(payload: Payload, collection: 'brands' | 'categories' | '
   return docs
 }
 
-function localizedNames(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return []
-  return Object.values(value).filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
-}
-
 export async function loadProductCSVRelations(payload: Payload): Promise<ProductCSVRelations> {
   const [brands, categories, media] = await Promise.all([
-    findAll(payload, 'brands', 'all'),
-    findAll(payload, 'categories', 'all'),
+    findAll(payload, 'brands'),
+    findAll(payload, 'categories'),
     findAll(payload, 'media'),
   ])
   const mapTaxonomy = (docs: ProductDocument[]): ProductCSVRelation[] => docs.map((doc) => ({
     id: doc.id,
-    names: localizedNames(doc.name),
+    names: typeof doc.name === 'string' ? [doc.name] : [],
   }))
   return {
     brands: mapTaxonomy(brands),
@@ -80,7 +73,7 @@ export async function loadProductCSVRelations(payload: Payload): Promise<Product
 }
 
 export async function loadProductsForCSVExport(payload: Payload): Promise<ProductDocument[]> {
-  return findAll(payload, 'products', 'all')
+  return findAll(payload, 'products')
 }
 
 export async function buildProductCSVImportPlan(payload: Payload, source: string | Buffer): Promise<ImportPlan> {
@@ -88,7 +81,7 @@ export async function buildProductCSVImportPlan(payload: Payload, source: string
   const parsed = parseProductCSV(source, relations)
   if (parsed.errors.length) return { ...parsed, existingBySKU: new Map(), createCount: 0, updateCount: 0 }
 
-  const existingProducts = await findAll(payload, 'products', 'all')
+  const existingProducts = await findAll(payload, 'products')
   const existingBySKU = new Map<string, ProductDocument>()
   const errors: ProductCSVError[] = []
   for (const product of existingProducts) {
@@ -113,12 +106,6 @@ export async function buildProductCSVImportPlan(payload: Payload, source: string
   }
 }
 
-function localized(value: unknown, locale: 'en' | 'bn'): unknown {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
-  const candidate = value as Record<string, unknown>
-  return Object.hasOwn(candidate, locale) ? candidate[locale] : value
-}
-
 export function mergeProductVariantIDs(imported: Record<string, any>[], persisted: Record<string, any>[] | null | undefined) {
   const idsBySKU = new Map((persisted ?? [])
     .filter((variant) => typeof variant.sku === 'string' && variant.id != null)
@@ -129,32 +116,14 @@ export function mergeProductVariantIDs(imported: Record<string, any>[], persiste
   })
 }
 
-function productDataForLocale(data: Record<string, any>, locale: 'en' | 'bn', persisted?: ProductDocument): any {
+function productData(data: Record<string, any>, persisted?: ProductDocument): any {
   const variants = mergeProductVariantIDs(
     Array.isArray(data.variants) ? data.variants : [],
     Array.isArray(persisted?.variants) ? persisted.variants : [],
   )
   return {
     ...data,
-    name: localized(data.name, locale),
-    description: localized(data.description, locale),
-    shortDescription: localized(data.shortDescription, locale),
-    variants: variants.map((variant: Record<string, any>) => ({
-      ...variant,
-      name: localized(variant.name, locale),
-    })),
-    details: data.details ? {
-      ...data.details,
-      ingredients: localized(data.details.ingredients, locale),
-      usage: localized(data.details.usage, locale),
-      storage: localized(data.details.storage, locale),
-      safetyNote: localized(data.details.safetyNote, locale),
-    } : undefined,
-    seo: data.seo ? {
-      ...data.seo,
-      title: localized(data.seo.title, locale),
-      description: localized(data.seo.description, locale),
-    } : undefined,
+    variants,
   }
 }
 
@@ -175,18 +144,9 @@ export async function commitProductCSVImport(payload: Payload, user: StaffUser, 
     for (const row of plan.rows) {
       currentRow = row
       const existing = plan.existingBySKU.get(normalizeSKU(row.sku))
-      const englishData = productDataForLocale(row.data, 'en', existing)
-      const document = existing
-        ? await payload.update({ collection: 'products', id: existing.id, data: englishData, locale: 'en', overrideAccess: false, req })
-        : await payload.create({ collection: 'products', data: englishData, locale: 'en', overrideAccess: false, req })
-      await payload.update({
-        collection: 'products',
-        id: document.id,
-        data: productDataForLocale(row.data, 'bn', document as ProductDocument),
-        locale: 'bn',
-        overrideAccess: false,
-        req,
-      })
+      const data = productData(row.data, existing)
+      if (existing) await payload.update({ collection: 'products', id: existing.id, data, overrideAccess: false, req })
+      else await payload.create({ collection: 'products', data, overrideAccess: false, req })
     }
     if (startedTransaction) await commitTransaction(req as PayloadRequest & { payload: Payload })
   } catch (error) {

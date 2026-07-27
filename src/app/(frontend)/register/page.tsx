@@ -1,5 +1,9 @@
+import { CMSPage } from '@/components/cms-page'
 import { RegistrationForm } from '@/components/registration-form'
+import { utilityMetadata } from '@/lib/metadata'
+
+export const metadata = utilityMetadata('Register')
 
 export default function RegisterPage() {
-  return <><section className="page-hero"><div className="shell"><p className="eyebrow">CUSTOMER REGISTRATION</p><h1>Create your Pet Zone account.</h1><p>One secure account for checkout, order tracking, order history and veterinary appointments.</p></div></section><section className="section shell narrow-form"><RegistrationForm /></section></>
+  return <CMSPage slug="register" eyebrow="CUSTOMER REGISTRATION" fallbackTitle="Create your Pet Zone account" requiredSlot="registration" applicationSlots={{ registration: <section className="section shell narrow-form"><RegistrationForm /></section> }} />
 }

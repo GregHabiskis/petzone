@@ -9,7 +9,7 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { getClientIp, isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 
 const schema = z.object({
-  items: z.array(z.object({ productId: z.string().trim().min(1).max(100), quantity: z.number().int().min(1).max(99) })).min(1).max(50),
+  items: z.array(z.object({ productId: z.string().trim().min(1).max(100), variantId: z.string().trim().min(1).max(100).optional(), quantity: z.number().int().min(1).max(99) })).min(1).max(50),
   contact: z.object({
     firstName: z.string().trim().min(1).max(80),
     lastName: z.string().trim().min(1).max(80),
@@ -20,7 +20,7 @@ const schema = z.object({
     postalCode: z.string().trim().min(3).max(12),
   }),
   shippingMethod: z.enum(['home_delivery', 'local_pickup']).default('home_delivery'),
-  paymentMethod: z.enum(['bkash', 'bank_transfer', 'cash_on_delivery']).default('bkash'),
+  paymentMethod: z.enum(['bkash', 'cash_on_delivery']).default('bkash'),
   bkashNumber: z.string().trim().max(20).optional(),
   bkashTransactionId: z.string().trim().max(64).optional(),
   idempotencyKey: z.string().uuid().optional(),
@@ -78,9 +78,18 @@ async function placeOrder(
     // per-product advisory locks serialize competing orders — no oversell.
     for (const line of pricedCart) {
       const fresh = await payload.findByID({ collection: 'products', id: line.product.id, depth: 0, overrideAccess: true, req })
-      const stock = Number((fresh as { stock?: number }).stock ?? 0)
-      if (stock < line.quantity) throw new OrderRejected(`Insufficient stock for ${line.orderItem.productName}.`)
-      await payload.update({ collection: 'products', id: line.product.id, data: { stock: stock - line.quantity }, overrideAccess: true, req })
+      if (line.orderItem.variantId) {
+        const variants = [...(fresh.variants ?? [])]
+        const index = variants.findIndex((variant) => variant.id === line.orderItem.variantId)
+        const variant = variants[index]
+        if (!variant || (variant.stock ?? 0) < line.quantity) throw new OrderRejected(`Insufficient stock for ${line.orderItem.productName}.`)
+        variants[index] = { ...variant, stock: (variant.stock ?? 0) - line.quantity }
+        await payload.update({ collection: 'products', id: line.product.id, data: { variants }, overrideAccess: true, req })
+      } else {
+        const stock = Number(fresh.stock ?? 0)
+        if (stock < line.quantity) throw new OrderRejected(`Insufficient stock for ${line.orderItem.productName}.`)
+        await payload.update({ collection: 'products', id: line.product.id, data: { stock: stock - line.quantity }, overrideAccess: true, req })
+      }
     }
 
     // bKash transaction IDs are single-use: replaying one across orders is fraud.

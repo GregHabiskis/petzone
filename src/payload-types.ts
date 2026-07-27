@@ -332,6 +332,21 @@ export interface Product {
   id: number;
   name: string;
   slug: string;
+  productType: 'simple' | 'variable';
+  /**
+   * Variable-product option groups, for example Color and Size with their allowed values.
+   */
+  attributes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  featured?: boolean | null;
+  featuredOrder?: number | null;
   description?: {
     root: {
       type: string;
@@ -363,10 +378,25 @@ export interface Product {
   status?: ('draft' | 'active' | 'archived') | null;
   variants?:
     | {
-        name?: string | null;
-        sku?: string | null;
-        price?: number | null;
-        stock?: number | null;
+        name: string;
+        /**
+         * Selected attribute values for this variant, for example {"Color":"Black","Size":"Large"}.
+         */
+        options:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        sku: string;
+        price: number;
+        compareAtPrice?: number | null;
+        weightGrams: number;
+        stock: number;
+        image?: (number | null) | Media;
         id?: string | null;
       }[]
     | null;
@@ -450,6 +480,35 @@ export interface Page {
   title: string;
   slug: string;
   heroImage?: (number | null) | Media;
+  hero: {
+    eyebrow?: string | null;
+    heading?: string | null;
+    lead?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    media?: (number | null) | Media;
+    imagePosition: 'left' | 'right';
+    actions?:
+      | {
+          label: string;
+          href: string;
+          style: 'primary' | 'secondary';
+          id?: string | null;
+        }[]
+      | null;
+  };
   content?: {
     root: {
       type: string;
@@ -465,6 +524,18 @@ export interface Page {
     };
     [k: string]: unknown;
   } | null;
+  layout?:
+    | (
+        | PageRichTextBlock
+        | PageMediaTextBlock
+        | PageCTABlock
+        | PageFeatureCardsBlock
+        | PageProductArchiveBlock
+        | PagePostArchiveBlock
+        | PageNoticeBlock
+        | PageApplicationSlotBlock
+      )[]
+    | null;
   seo?: {
     title?: string | null;
     description?: string | null;
@@ -478,12 +549,213 @@ export interface Page {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageRichTextBlock".
+ */
+export interface PageRichTextBlock {
+  content: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  width: 'narrow' | 'wide';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'richText';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageMediaTextBlock".
+ */
+export interface PageMediaTextBlock {
+  eyebrow?: string | null;
+  heading: string;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  media: number | Media;
+  mediaPosition: 'left' | 'right';
+  actions?:
+    | {
+        label: string;
+        href: string;
+        style: 'primary' | 'secondary';
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'mediaText';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageCTABlock".
+ */
+export interface PageCTABlock {
+  eyebrow?: string | null;
+  heading: string;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  actions?:
+    | {
+        label: string;
+        href: string;
+        style: 'primary' | 'secondary';
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'cta';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageFeatureCardsBlock".
+ */
+export interface PageFeatureCardsBlock {
+  eyebrow?: string | null;
+  heading: string;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  cards: {
+    icon: 'heart' | 'shield' | 'delivery' | 'vet' | 'paw';
+    title: string;
+    content?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    href?: string | null;
+    id?: string | null;
+  }[];
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'featureCards';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageProductArchiveBlock".
+ */
+export interface PageProductArchiveBlock {
+  eyebrow?: string | null;
+  heading: string;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  source: 'featured' | 'offers' | 'latest' | 'manual';
+  products?: (number | Product)[] | null;
+  limit: number;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'productArchive';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PagePostArchiveBlock".
+ */
+export interface PagePostArchiveBlock {
+  eyebrow?: string | null;
+  heading: string;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  source: 'latest' | 'manual';
+  posts?: (number | Post)[] | null;
+  limit: number;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'postArchive';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts".
  */
 export interface Post {
   id: number;
   title: string;
   slug: string;
+  category: string;
   excerpt?: string | null;
   content?: {
     root: {
@@ -500,10 +772,6 @@ export interface Post {
     };
     [k: string]: unknown;
   } | null;
-  /**
-   * Optional raw HTML — overrides the rich text content when filled. Must be sanitized before any frontend rendering.
-   */
-  contentHtml?: string | null;
   featuredImage?: (number | null) | Media;
   publishedAt?: string | null;
   seo?: {
@@ -516,6 +784,51 @@ export interface Post {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageNoticeBlock".
+ */
+export interface PageNoticeBlock {
+  tone: 'information' | 'care' | 'warning';
+  content: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'notice';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageApplicationSlotBlock".
+ */
+export interface PageApplicationSlotBlock {
+  slot:
+    | 'shopCatalog'
+    | 'brandDirectory'
+    | 'blogArchive'
+    | 'cart'
+    | 'checkout'
+    | 'account'
+    | 'orderHistory'
+    | 'orderTracking'
+    | 'registration'
+    | 'vetAppointment';
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'applicationSlot';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -563,7 +876,17 @@ export interface Order {
     product?: (number | null) | Product;
     productName: string;
     sku?: string | null;
+    variantId?: string | null;
     variant?: string | null;
+    variantOptions?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     quantity: number;
     unitPrice: number;
     unitWeightGrams: number;
@@ -904,6 +1227,10 @@ export interface CategoriesSelect<T extends boolean = true> {
 export interface ProductsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
+  productType?: T;
+  attributes?: T;
+  featured?: T;
+  featuredOrder?: T;
   description?: T;
   shortDescription?: T;
   brand?: T;
@@ -920,9 +1247,13 @@ export interface ProductsSelect<T extends boolean = true> {
     | T
     | {
         name?: T;
+        options?: T;
         sku?: T;
         price?: T;
+        compareAtPrice?: T;
+        weightGrams?: T;
         stock?: T;
+        image?: T;
         id?: T;
       };
   details?:
@@ -954,7 +1285,36 @@ export interface PagesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
   heroImage?: T;
+  hero?:
+    | T
+    | {
+        eyebrow?: T;
+        heading?: T;
+        lead?: T;
+        media?: T;
+        imagePosition?: T;
+        actions?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+              style?: T;
+              id?: T;
+            };
+      };
   content?: T;
+  layout?:
+    | T
+    | {
+        richText?: T | PageRichTextBlockSelect<T>;
+        mediaText?: T | PageMediaTextBlockSelect<T>;
+        cta?: T | PageCTABlockSelect<T>;
+        featureCards?: T | PageFeatureCardsBlockSelect<T>;
+        productArchive?: T | PageProductArchiveBlockSelect<T>;
+        postArchive?: T | PagePostArchiveBlockSelect<T>;
+        notice?: T | PageNoticeBlockSelect<T>;
+        applicationSlot?: T | PageApplicationSlotBlockSelect<T>;
+      };
   seo?:
     | T
     | {
@@ -970,14 +1330,131 @@ export interface PagesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageRichTextBlock_select".
+ */
+export interface PageRichTextBlockSelect<T extends boolean = true> {
+  content?: T;
+  width?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageMediaTextBlock_select".
+ */
+export interface PageMediaTextBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  heading?: T;
+  content?: T;
+  media?: T;
+  mediaPosition?: T;
+  actions?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+        style?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageCTABlock_select".
+ */
+export interface PageCTABlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  heading?: T;
+  content?: T;
+  actions?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+        style?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageFeatureCardsBlock_select".
+ */
+export interface PageFeatureCardsBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  heading?: T;
+  content?: T;
+  cards?:
+    | T
+    | {
+        icon?: T;
+        title?: T;
+        content?: T;
+        href?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageProductArchiveBlock_select".
+ */
+export interface PageProductArchiveBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  heading?: T;
+  content?: T;
+  source?: T;
+  products?: T;
+  limit?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PagePostArchiveBlock_select".
+ */
+export interface PagePostArchiveBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  heading?: T;
+  content?: T;
+  source?: T;
+  posts?: T;
+  limit?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageNoticeBlock_select".
+ */
+export interface PageNoticeBlockSelect<T extends boolean = true> {
+  tone?: T;
+  content?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageApplicationSlotBlock_select".
+ */
+export interface PageApplicationSlotBlockSelect<T extends boolean = true> {
+  slot?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts_select".
  */
 export interface PostsSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
+  category?: T;
   excerpt?: T;
   content?: T;
-  contentHtml?: T;
   featuredImage?: T;
   publishedAt?: T;
   seo?:
@@ -1038,7 +1515,9 @@ export interface OrdersSelect<T extends boolean = true> {
         product?: T;
         productName?: T;
         sku?: T;
+        variantId?: T;
         variant?: T;
+        variantOptions?: T;
         quantity?: T;
         unitPrice?: T;
         unitWeightGrams?: T;
@@ -1151,6 +1630,9 @@ export interface SiteSetting {
     whatsapp?: string | null;
     address?: string | null;
   };
+  /**
+   * Historical field only. The locked primary menu is code-owned.
+   */
   navigation?:
     | {
         label: string;
@@ -1173,9 +1655,50 @@ export interface SiteSetting {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * English footer presentation. Primary navigation remains code-owned.
+   */
+  footerSettings?: {
+    tagline?: string | null;
+    columns?:
+      | {
+          heading: string;
+          links?:
+            | {
+                label: string;
+                url: string;
+                id?: string | null;
+              }[]
+            | null;
+          id?: string | null;
+        }[]
+      | null;
+    copyright?: string | null;
+  };
+  /**
+   * Allowlisted presentation labels only. Menu, authentication, pricing, payment, and order copy are code-owned.
+   */
+  uiCopy?: {
+    goToTopLabel?: string | null;
+    whatsappLabel?: string | null;
+    analyticsAcceptLabel?: string | null;
+    analyticsDeclineLabel?: string | null;
+  };
+  /**
+   * Tracking loads only after visitor consent. When GTM is set, configure GA4 and Meta inside GTM to avoid duplicate events.
+   */
   analytics?: {
+    /**
+     * Paste a G- ID or the GA4 tracking URL/snippet.
+     */
     ga4MeasurementId?: string | null;
+    /**
+     * Paste the numeric Pixel ID or a Meta tracking URL/snippet.
+     */
     metaPixelId?: string | null;
+    /**
+     * Optional. Paste a GTM- ID or GTM URL/snippet.
+     */
     googleTagManagerId?: string | null;
     consentText?: string | null;
   };
@@ -1210,6 +1733,33 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         id?: T;
       };
   footer?: T;
+  footerSettings?:
+    | T
+    | {
+        tagline?: T;
+        columns?:
+          | T
+          | {
+              heading?: T;
+              links?:
+                | T
+                | {
+                    label?: T;
+                    url?: T;
+                    id?: T;
+                  };
+              id?: T;
+            };
+        copyright?: T;
+      };
+  uiCopy?:
+    | T
+    | {
+        goToTopLabel?: T;
+        whatsappLabel?: T;
+        analyticsAcceptLabel?: T;
+        analyticsDeclineLabel?: T;
+      };
   analytics?:
     | T
     | {

@@ -1,13 +1,19 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Header } from './header'
 import { StoreProvider, useStore } from './store-provider'
 import type { Product } from '@/lib/commerce'
 
+const { trackEcommerceEvent } = vi.hoisted(() => ({ trackEcommerceEvent: vi.fn() }))
+vi.mock('@/lib/tracking', () => ({
+  analyticsItem: ({ product, quantity }: { product: Product; quantity: number }) => ({ price: product.price, quantity }),
+  trackEcommerceEvent,
+}))
+
 const product: Product = {
   id: 'drawer-product',
   slug: 'drawer-product',
-  name: { en: 'Drawer Cat Food', bn: 'ড্রয়ার ক্যাট ফুড' },
+  name: 'Drawer Cat Food',
   brand: 'Pet Zone',
   category: 'Cat',
   price: 500,
@@ -60,6 +66,9 @@ describe('CartDrawer', () => {
     expect(screen.getAllByText('৳ 1,000').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'Remove Drawer Cat Food' }))
     expect(screen.getByText('Your cart is empty.')).toBeInTheDocument()
+    expect(trackEcommerceEvent).toHaveBeenNthCalledWith(1, expect.objectContaining({ name: 'add_to_cart', value: 500 }))
+    expect(trackEcommerceEvent).toHaveBeenNthCalledWith(2, expect.objectContaining({ name: 'add_to_cart', value: 500 }))
+    expect(trackEcommerceEvent).toHaveBeenNthCalledWith(3, expect.objectContaining({ name: 'remove_from_cart', value: 1_000 }))
   })
 
   it('dismisses from the backdrop and exposes cart and checkout actions', () => {

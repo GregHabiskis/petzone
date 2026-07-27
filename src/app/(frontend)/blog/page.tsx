@@ -1,5 +1,15 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
-import { blogPosts } from '@/lib/blog-data'
-export const metadata: Metadata = { title: 'Pet Care Blog', description: 'Pet health, nutrition and safety guides in Bangla and English from Pet Zone Bangladesh.' }
-export default function BlogPage(){return <><section className="page-hero"><div className="shell"><p className="eyebrow">CARE GUIDES</p><h1>Answers for healthier, happier pets.</h1><p>Practical English and Bangla guidance. Health articles do not replace veterinary advice.</p></div></section><section className="section shell"><div className="blog-grid">{blogPosts.map((post)=><article className="blog-card" key={post.slug}><p className="eyebrow">{post.category}</p><h2>{post.title}</h2><Link href={`/blog/${post.slug}`}>বিস্তারিত পড়ুন →</Link></article>)}</div></section></>}
+import { CMSPage } from '@/components/cms-page'
+import { pageMetadata } from '@/lib/metadata'
+import { getStorefrontPosts } from '@/lib/storefront-content'
+
+export function generateMetadata() {
+  return pageMetadata('blog', { title: 'পোষা প্রাণীর যত্ন ব্লগ', description: 'পোষা প্রাণীর স্বাস্থ্য, পুষ্টি ও নিরাপত্তা বিষয়ে বাংলা গাইড।' })
+}
+export const dynamic = 'force-dynamic'
+
+export default async function BlogPage() {
+  const posts = await getStorefrontPosts()
+  const archive = <section className="section shell" lang="bn"><div className="blog-grid">{posts.map((post) => <article className="blog-card" key={post.id}><p className="eyebrow">{post.category}</p><h2>{post.title}</h2>{post.excerpt ? <p>{post.excerpt}</p> : null}<Link href={`/blog/${post.slug}`}>বিস্তারিত পড়ুন →</Link></article>)}</div></section>
+  return <CMSPage slug="blog" eyebrow="কেয়ার গাইড" fallbackTitle="পোষা প্রাণীর যত্ন" lang="bn" posts={posts} requiredSlot="blogArchive" applicationSlots={{ blogArchive: archive }} />
+}

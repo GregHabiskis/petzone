@@ -22,46 +22,42 @@ function richTextToPlainText(value: unknown): string | undefined {
   return text || undefined
 }
 
-function localizedText(en: string | null | undefined, bn: string | null | undefined) {
-  if (!en && !bn) return undefined
-  const english = en || bn || ''
-  return { en: english, bn: bn || english }
-}
-
-export function mapStorefrontProduct(english: PayloadProduct, bengali?: PayloadProduct): Product {
-  const description = localizedText(
-    richTextToPlainText(english.description),
-    richTextToPlainText(bengali?.description),
-  )
-  const shortDescription = localizedText(english.shortDescription, bengali?.shortDescription)
-  const seoTitle = localizedText(english.seo?.title, bengali?.seo?.title)
-  const seoDescription = localizedText(english.seo?.description, bengali?.seo?.description)
-  const seoImage = mediaURL(english.seo?.image)
-  const category = english.petTypes?.[0]
-    ?? english.categories?.map(relationshipName).find(Boolean)
+export function mapStorefrontProduct(document: PayloadProduct): Product {
+  const variants = (document.variants ?? []).flatMap((variant) => {
+    if (!variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null) return []
+    return [{ id: variant.id, name: variant.name, sku: variant.sku, price: variant.price, weightGrams: variant.weightGrams, stock: variant.stock, inStock: variant.stock > 0, ...(typeof variant.compareAtPrice === 'number' ? { compareAtPrice: variant.compareAtPrice } : {}) }]
+  })
+  const description = richTextToPlainText(document.description)
+  const seoImage = mediaURL(document.seo?.image)
+  const category = document.petTypes?.[0]
+    ?? document.categories?.map(relationshipName).find(Boolean)
     ?? 'Other'
 
   return {
-    id: String(english.id),
-    slug: english.slug,
-    name: localizedText(english.name, bengali?.name)!,
+    id: String(document.id),
+    slug: document.slug,
+    sku: document.sku,
+    name: document.name,
     ...(description ? { description } : {}),
-    ...(shortDescription ? { shortDescription } : {}),
-    brand: relationshipName(english.brand) ?? 'Unknown brand',
+    ...(document.shortDescription ? { shortDescription: document.shortDescription } : {}),
+    brand: relationshipName(document.brand) ?? 'Unknown brand',
     category,
-    price: english.price,
-    weightGrams: english.weightGrams,
-    ...(typeof english.compareAtPrice === 'number' ? { compareAtPrice: english.compareAtPrice } : {}),
-    image: mediaURL(english.images[0]) ?? FALLBACK_IMAGE,
-    inStock: english.stock > 0,
-    ...(english.compareAtPrice && english.compareAtPrice > english.price ? { badge: 'Sale' } : {}),
-    ...(seoTitle || seoDescription || seoImage || english.seo?.canonical
+    price: variants.length ? Math.min(...variants.map((variant) => variant.price)) : document.price,
+    weightGrams: document.weightGrams,
+    ...(typeof document.compareAtPrice === 'number' ? { compareAtPrice: document.compareAtPrice } : {}),
+    image: mediaURL(document.images[0]) ?? FALLBACK_IMAGE,
+    inStock: variants.length ? variants.some((variant) => variant.inStock) : document.stock > 0,
+    ...(document.featured ? { featured: true } : {}),
+    ...(typeof document.featuredOrder === 'number' ? { featuredOrder: document.featuredOrder } : {}),
+    ...(variants.length ? { variants } : {}),
+    ...(document.compareAtPrice && document.compareAtPrice > document.price ? { badge: 'Sale' } : {}),
+    ...(document.seo?.title || document.seo?.description || seoImage || document.seo?.canonical
       ? {
           seo: {
-            ...(seoTitle ? { title: seoTitle } : {}),
-            ...(seoDescription ? { description: seoDescription } : {}),
+            ...(document.seo?.title ? { title: document.seo.title } : {}),
+            ...(document.seo?.description ? { description: document.seo.description } : {}),
             ...(seoImage ? { image: seoImage } : {}),
-            ...(english.seo?.canonical ? { canonical: english.seo.canonical } : {}),
+            ...(document.seo?.canonical ? { canonical: document.seo.canonical } : {}),
           },
         }
       : {}),
@@ -77,22 +73,34 @@ export const getStorefrontProducts = cache(async (): Promise<Product[]> => {
   const query = {
     collection: 'products' as const,
     depth: 1,
-    fallbackLocale: false as const,
     limit: 1000,
     overrideAccess: false,
     sort: 'name',
   }
-  const [english, bengali] = await Promise.all([
-    payload.find({ ...query, locale: 'en' }),
-    payload.find({ ...query, locale: 'bn' }),
-  ])
-  const bengaliByID = new Map(bengali.docs.map((product) => [product.id, product]))
-  return english.docs.map((product) => mapStorefrontProduct(product, bengaliByID.get(product.id)))
+  const result = await payload.find(query)
+  return result.docs.map(mapStorefrontProduct)
 })
 
 export const getStorefrontProductBySlug = cache(async (slug: string): Promise<Product | undefined> => {
   const products = await getStorefrontProducts()
   return products.find((product) => product.slug === slug)
+})
+
+export const getStorefrontProductDocuments = cache(async (slug: string): Promise<PayloadProduct | undefined> => {
+  const [{ getPayload }, { default: config }] = await Promise.all([
+    import('payload'),
+    import('@payload-config'),
+  ])
+  const payload = await getPayload({ config })
+  const query = {
+    collection: 'products' as const,
+    where: { slug: { equals: slug } },
+    depth: 1,
+    limit: 1,
+    overrideAccess: false,
+  }
+  const result = await payload.find(query)
+  return result.docs[0]
 })
 
 export const getStorefrontBrands = cache(async (): Promise<string[]> => {
@@ -103,7 +111,6 @@ export const getStorefrontBrands = cache(async (): Promise<string[]> => {
   const payload = await getPayload({ config })
   const result = await payload.find({
     collection: 'brands',
-    locale: 'en',
     depth: 0,
     limit: 1000,
     overrideAccess: false,

@@ -19,7 +19,8 @@ describe('resolvePayloadCart', () => {
     const find = vi.fn(async () => ({ docs: [activeProduct] }))
     const result = await resolvePayloadCart({ find } as unknown as Pick<Payload, 'find'>, [{ productId: 'cms-cat-food', quantity: 2 }])
 
-    expect(find).toHaveBeenCalledWith(expect.objectContaining({ collection: 'products', locale: 'en', depth: 1 }))
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({ collection: 'products', depth: 1 }))
+    expect(find).toHaveBeenCalledWith(expect.not.objectContaining({ locale: expect.anything() }))
     expect(result).toEqual([{
       product: activeProduct,
       quantity: 2,

@@ -1,7 +1,8 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { addCartItem, type CartItem, type Product } from '@/lib/commerce'
+import { addCartItem, cartLineKey, type CartItem, type Product, type ProductVariant } from '@/lib/commerce'
+import { analyticsItem, trackEcommerceEvent } from '@/lib/tracking'
 
 type StoreContextValue = {
   cart: CartItem[]
@@ -9,29 +10,35 @@ type StoreContextValue = {
   cartDrawerOpen: boolean
   openCartDrawer: () => void
   closeCartDrawer: () => void
-  addToCart: (product: Product) => void
+  addToCart: (product: Product, variant?: ProductVariant) => void
   updateQuantity: (id: string, quantity: number) => void
   clearCart: () => void
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null)
 
-const CART_STORAGE_KEY = 'petzone-cart-v1'
+const CART_STORAGE_KEY = 'petzone-cart-v2'
 
 /** Persisted cart data is untrusted input — validate the shape before rendering. */
 function sanitizeCartItem(value: unknown): CartItem | null {
   if (!value || typeof value !== 'object') return null
-  const item = value as { product?: unknown; quantity?: unknown }
+  const item = value as { product?: unknown; variant?: unknown; quantity?: unknown }
   const product = item.product as Partial<Product> | undefined
   if (!product || typeof product !== 'object') return null
   if (typeof product.id !== 'string' || typeof product.slug !== 'string') return null
   if (typeof product.price !== 'number' || !Number.isFinite(product.price) || product.price < 0) return null
   if (typeof product.weightGrams !== 'number' || !Number.isFinite(product.weightGrams) || product.weightGrams < 0) return null
-  if (!product.name || typeof product.name !== 'object' || typeof product.name.en !== 'string') return null
+  if (typeof product.name !== 'string' || !product.name) return null
   if (typeof product.brand !== 'string' || typeof product.category !== 'string') return null
+  const variant = item.variant as Partial<ProductVariant> | undefined
+  if (variant) {
+    if (typeof variant.id !== 'string' || typeof variant.sku !== 'string' || typeof variant.price !== 'number' || typeof variant.weightGrams !== 'number') return null
+    if (typeof variant.name !== 'string' || !variant.name) return null
+  }
+  if (product.variants?.length && !variant) return null
   const quantity = Number(item.quantity)
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return null
-  return { product: product as Product, quantity }
+  return { product: product as Product, ...(variant ? { variant: variant as ProductVariant } : {}), quantity }
 }
 
 function readStoredCart(): CartItem[] {
@@ -74,12 +81,21 @@ export function StoreProvider({ children, products = [] }: { children: React.Rea
     cartDrawerOpen,
     openCartDrawer,
     closeCartDrawer,
-    addToCart: (product) => {
-      if (!product.inStock) return
-      setCart((items) => addCartItem(items, product))
+    addToCart: (product, variant) => {
+      if (!product.inStock || (product.variants?.length && !variant) || (variant && !variant.inStock)) return
+      const item = { product, ...(variant ? { variant } : {}), quantity: 1 }
+      setCart((items) => addCartItem(items, product, variant))
       setCartDrawerOpen(true)
+      trackEcommerceEvent({ name: 'add_to_cart', currency: 'BDT', value: analyticsItem(item).price, items: [analyticsItem(item)] })
     },
-    updateQuantity: (id, quantity) => setCart((items) => quantity < 1 ? items.filter((item) => item.product.id !== id) : items.map((item) => item.product.id === id ? { ...item, quantity } : item)),
+    updateQuantity: (id, quantity) => {
+      const current = cart.find((item) => cartLineKey(item.product.id, item.variant?.id) === id || item.product.id === id)
+      if (!current || quantity === current.quantity) return
+      const difference = quantity - current.quantity
+      const eventItem = analyticsItem({ ...current, quantity: Math.abs(difference) })
+      trackEcommerceEvent({ name: difference > 0 ? 'add_to_cart' : 'remove_from_cart', currency: 'BDT', value: eventItem.price * eventItem.quantity, items: [eventItem] })
+      setCart((items) => quantity < 1 ? items.filter((item) => cartLineKey(item.product.id, item.variant?.id) !== id && item.product.id !== id) : items.map((item) => cartLineKey(item.product.id, item.variant?.id) === id || item.product.id === id ? { ...item, quantity } : item))
+    },
     clearCart: () => setCart([]),
   }), [cart, cartDrawerOpen, closeCartDrawer, openCartDrawer, products])
 

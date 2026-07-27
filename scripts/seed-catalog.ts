@@ -10,7 +10,7 @@ async function taxonomy(collection: 'brands' | 'categories', name: string) {
   const slug = slugify(name)
   const existing = await payload.find({ collection, where: { slug: { equals: slug } }, limit: 1, depth: 0, overrideAccess: true })
   if (existing.docs[0]) return existing.docs[0].id
-  const created = await payload.create({ collection, data: { name, slug }, locale: 'en', overrideAccess: true })
+  const created = await payload.create({ collection, data: { name, slug }, overrideAccess: true })
   return created.id
 }
 
@@ -22,7 +22,6 @@ async function mediaFor(image: string, alt: string) {
     collection: 'media',
     data: { alt },
     filePath: path.resolve('public', image.replace(/^\//, '')),
-    locale: 'en',
     overrideAccess: true,
   })
   return created.id
@@ -31,10 +30,11 @@ async function mediaFor(image: string, alt: string) {
 for (const product of products) {
   const brand = await taxonomy('brands', product.brand)
   const category = await taxonomy('categories', product.category)
-  const media = await mediaFor(product.image, product.name.en)
+  const media = await mediaFor(product.image, product.name)
   const sku = `PZ-${product.id.toUpperCase()}`
   const data = {
-    name: product.name.en,
+    productType: 'simple' as const,
+    name: product.name,
     slug: product.slug,
     brand,
     categories: [category],
@@ -48,10 +48,8 @@ for (const product of products) {
     status: 'active' as const,
   }
   const existing = await payload.find({ collection: 'products', where: { slug: { equals: product.slug } }, limit: 1, depth: 0, overrideAccess: true })
-  const document = existing.docs[0]
-    ? await payload.update({ collection: 'products', id: existing.docs[0].id, data, locale: 'en', overrideAccess: true })
-    : await payload.create({ collection: 'products', data, locale: 'en', overrideAccess: true })
-  await payload.update({ collection: 'products', id: document.id, data: { name: product.name.bn }, locale: 'bn', overrideAccess: true })
+  if (existing.docs[0]) await payload.update({ collection: 'products', id: existing.docs[0].id, data, overrideAccess: true })
+  else await payload.create({ collection: 'products', data, overrideAccess: true })
 }
 
 console.log(`Seeded ${products.length} authoritative Payload products.`)

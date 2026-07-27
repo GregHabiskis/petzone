@@ -1,18 +1,28 @@
-export type LocalizedText = { en: string; bn: string }
-
 export type ProductSeo = {
-  title?: LocalizedText
-  description?: LocalizedText
+  title?: string
+  description?: string
   image?: string
   canonical?: string
+}
+
+export type ProductVariant = {
+  id: string
+  name: string
+  sku: string
+  price: number
+  weightGrams: number
+  stock: number
+  inStock: boolean
+  compareAtPrice?: number
 }
 
 export type Product = {
   id: string
   slug: string
-  name: LocalizedText
-  description?: LocalizedText
-  shortDescription?: LocalizedText
+  sku?: string
+  name: string
+  description?: string
+  shortDescription?: string
   brand: string
   category: string
   price: number
@@ -20,25 +30,34 @@ export type Product = {
   compareAtPrice?: number
   image: string
   inStock: boolean
+  variants?: ProductVariant[]
+  featured?: boolean
+  featuredOrder?: number
   badge?: string
   /** Optional CMS overrides; blank fields use storefront defaults at render time. */
   seo?: ProductSeo
 }
 
-export type CartItem = { product: Product; quantity: number }
+export type CartItem = { product: Product; variant?: ProductVariant; quantity: number }
 
-export function addCartItem(items: CartItem[], product: Product): CartItem[] {
-  const existing = items.find((item) => item.product.id === product.id)
-  if (!existing) return [...items, { product, quantity: 1 }]
-  return items.map((item) => item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
+export const cartLineKey = (productID: string, variantID?: string) => `${productID}:${variantID || 'base'}`
+export const cartItemPrice = (item: CartItem) => item.variant?.price ?? item.product.price
+export const cartItemWeight = (item: CartItem) => item.variant?.weightGrams ?? item.product.weightGrams
+
+export function addCartItem(items: CartItem[], product: Product, variant?: ProductVariant): CartItem[] {
+  if (product.variants?.length && !variant) return items
+  const key = cartLineKey(product.id, variant?.id)
+  const existing = items.find((item) => cartLineKey(item.product.id, item.variant?.id) === key)
+  if (!existing) return [...items, { product, ...(variant ? { variant } : {}), quantity: 1 }]
+  return items.map((item) => cartLineKey(item.product.id, item.variant?.id) === key ? { ...item, quantity: item.quantity + 1 } : item)
 }
 
 export function cartTotal(items: CartItem[]): number {
-  return items.reduce((total, item) => total + item.product.price * item.quantity, 0)
+  return items.reduce((total, item) => total + cartItemPrice(item) * item.quantity, 0)
 }
 
 export function cartWeightGrams(items: CartItem[]): number {
-  return items.reduce((total, item) => total + item.product.weightGrams * item.quantity, 0)
+  return items.reduce((total, item) => total + cartItemWeight(item) * item.quantity, 0)
 }
 
 export type ShippingMethod = 'home_delivery' | 'local_pickup'
@@ -95,7 +114,7 @@ export function filterProducts(products: Product[], filters: ProductFilters): Pr
   const minPrice = Number.isFinite(filters.minPrice) ? Number(filters.minPrice) : Number.NEGATIVE_INFINITY
   const maxPrice = Number.isFinite(filters.maxPrice) ? Number(filters.maxPrice) : Number.POSITIVE_INFINITY
   return products.filter((product) => {
-    const haystack = `${product.name.en} ${product.name.bn} ${product.brand} ${product.category}`.toLocaleLowerCase()
+    const haystack = `${product.name} ${product.brand} ${product.category}`.toLocaleLowerCase()
     const category = product.category.toLocaleLowerCase()
     const petMatches = !pet || category === pet
     return (!query || haystack.includes(query))

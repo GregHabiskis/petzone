@@ -2,11 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CartItem, Product } from '@/lib/commerce'
 
-const product: Product = { id: 'client-cat-food', slug: 'cms-cat-food', name: { en: 'Cat Food', bn: 'ক্যাট ফুড' }, brand: 'Pet Zone', category: 'Cat', price: 1_000, weightGrams: 1_000, image: '/media/reflex-salmon.jpg', inStock: true }
+const product: Product = { id: 'client-cat-food', slug: 'cms-cat-food', name: 'Cat Food', brand: 'Pet Zone', category: 'Cat', price: 1_000, weightGrams: 1_000, image: '/media/reflex-salmon.jpg', inStock: true }
 let cart: CartItem[] = [{ product, quantity: 1 }]
 const clearCart = vi.fn()
+const { trackEcommerceEvent } = vi.hoisted(() => ({ trackEcommerceEvent: vi.fn() }))
 
 vi.mock('@/components/store-provider', () => ({ useStore: () => ({ cart, clearCart }) }))
+vi.mock('@/lib/tracking', () => ({ analyticsItem: ({ product, quantity }: CartItem) => ({ item_id: product.id, quantity }), trackEcommerceEvent }))
 
 import { CheckoutForm } from './checkout-form'
 
@@ -17,6 +19,12 @@ describe('CheckoutForm coupons', () => {
     cleanup()
     vi.restoreAllMocks()
     cart = [{ product, quantity: 1 }]
+    trackEcommerceEvent.mockClear()
+  })
+
+  it('does not offer bank transfer while it is disabled', () => {
+    render(<CheckoutForm customer={customer} />)
+    expect(screen.queryByRole('radio', { name: /Bank transfer/i })).not.toBeInTheDocument()
   })
 
   it('applies and removes a server-validated coupon and recalculates bKash', async () => {
@@ -52,5 +60,25 @@ describe('CheckoutForm coupons', () => {
     render(<CheckoutForm customer={customer} />)
     expect(screen.getByRole('button', { name: /Place order/ })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Return to shop' })).toHaveAttribute('href', '/shop')
+  })
+
+  it('tracks checkout and a confirmed purchase using the authoritative response total', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ orderNumber: 'PZ-1', total: 1_069.43 }) }))
+    render(<CheckoutForm customer={customer} />)
+    expect(trackEcommerceEvent).toHaveBeenCalledWith(expect.objectContaining({ name: 'begin_checkout', value: 1_000 }))
+
+    fireEvent.change(screen.getByLabelText('Your bKash number'), { target: { value: '01700000000' } })
+    fireEvent.change(screen.getByLabelText('bKash Transaction ID'), { target: { value: 'TX123' } })
+    fireEvent.click(screen.getByRole('button', { name: /Place order/ }))
+
+    await screen.findByText('Order received.')
+    expect(trackEcommerceEvent).toHaveBeenCalledWith({
+      name: 'purchase',
+      transaction_id: 'PZ-1',
+      currency: 'BDT',
+      value: 1_069.43,
+      shipping: 50,
+      items: [{ item_id: 'client-cat-food', quantity: 1 }],
+    })
   })
 })

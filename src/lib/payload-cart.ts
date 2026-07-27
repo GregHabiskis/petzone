@@ -13,6 +13,7 @@ type PayloadCartProduct = {
   stock: number
   status?: 'draft' | 'active' | 'archived' | null
   categories?: ProductRelation[] | null
+  variants?: Array<{ id?: string | null; name?: string | null; sku?: string | null; price?: number | null; weightGrams?: number | null; stock?: number | null }> | null
 }
 
 export type PayloadCartLine = {
@@ -22,6 +23,8 @@ export type PayloadCartLine = {
     product: number
     productName: string
     sku: string
+    variantId?: string
+    variant?: string
     quantity: number
     unitPrice: number
     unitWeightGrams: number
@@ -38,7 +41,7 @@ function relationKeys(relations: ProductRelation[] | null | undefined): string[]
 
 export async function resolvePayloadCart(
   payload: Pick<Payload, 'find'>,
-  lines: Array<{ productId: string; quantity: number }>,
+  lines: Array<{ productId: string; variantId?: string; quantity: number }>,
 ): Promise<PayloadCartLine[]> {
   const identifiers = [...new Set(lines.map((line) => line.productId.trim()).filter(Boolean))]
   const result = await payload.find({
@@ -49,7 +52,6 @@ export async function resolvePayloadCart(
         { or: [{ slug: { in: identifiers } }, { sku: { in: identifiers } }] },
       ],
     },
-    locale: 'en',
     depth: 1,
     limit: Math.max(identifiers.length, 1),
     pagination: false,
@@ -70,24 +72,33 @@ export async function resolvePayloadCart(
 
   return lines.map((line) => {
     const product = byIdentifier.get(line.productId)
-    if (!product || ambiguous.has(line.productId) || product.status !== 'active' || product.stock < line.quantity) {
+    if (!product || ambiguous.has(line.productId) || product.status !== 'active') {
       throw new Error(`Unavailable product: ${line.productId}`)
     }
+    const variants = product.variants ?? []
+    const variant = line.variantId ? variants.find((item) => item.id === line.variantId) : undefined
+    if (variants.length && (!variant || !variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null || variant.stock < line.quantity)) throw new Error(`Unavailable product variant: ${line.productId}`)
+    if (!variants.length && line.variantId) throw new Error(`Unexpected product variant: ${line.productId}`)
+    if (!variant && product.stock < line.quantity) throw new Error(`Unavailable product: ${line.productId}`)
+    const sku = variant?.sku ?? product.sku
+    const price = variant?.price ?? product.price
+    const weightGrams = variant?.weightGrams ?? product.weightGrams
     return {
       product,
       quantity: line.quantity,
       orderItem: {
         product: product.id,
         productName: product.name,
-        sku: product.sku,
+        sku,
+        ...(variant?.id ? { variantId: variant.id, variant: variant.name || undefined } : {}),
         quantity: line.quantity,
-        unitPrice: product.price,
-        unitWeightGrams: product.weightGrams,
+        unitPrice: price,
+        unitWeightGrams: weightGrams,
       },
       couponItem: {
-        productKeys: [String(product.id), product.slug, product.sku],
+        productKeys: [...new Set([String(product.id), product.slug, product.sku, sku])],
         categoryKeys: relationKeys(product.categories),
-        lineTotal: product.price * line.quantity,
+        lineTotal: price * line.quantity,
       },
     }
   })

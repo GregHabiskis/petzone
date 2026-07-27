@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Product as PayloadProduct } from '@/payload-types'
 import { mapStorefrontProduct } from './storefront-products'
 
-const englishProduct = {
+const document = {
   id: 42,
+  productType: 'simple',
   name: 'Chicken Dinner',
   slug: 'chicken-dinner',
   description: {
@@ -32,27 +33,15 @@ const englishProduct = {
   createdAt: '',
 } satisfies PayloadProduct
 
-const bengaliProduct = {
-  ...englishProduct,
-  name: 'চিকেন ডিনার',
-  shortDescription: 'প্রাপ্তবয়স্ক বিড়ালের সম্পূর্ণ খাবার।',
-  description: {
-    root: {
-      ...englishProduct.description.root,
-      children: [{ type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: 'সুষম দৈনিক খাবার।' }] }],
-    },
-  },
-  seo: { title: 'চিকেন ডিনার এসইও', description: 'চিকেন ডিনার কিনুন।' },
-} satisfies PayloadProduct
-
 describe('mapStorefrontProduct', () => {
-  it('maps localized Payload data and populated relationships to the storefront shape', () => {
-    expect(mapStorefrontProduct(englishProduct, bengaliProduct)).toEqual({
+  it('maps one nonlocalized Payload document and populated relationships', () => {
+    expect(mapStorefrontProduct(document)).toEqual({
       id: '42',
       slug: 'chicken-dinner',
-      name: { en: 'Chicken Dinner', bn: 'চিকেন ডিনার' },
-      description: { en: 'Balanced daily food.', bn: 'সুষম দৈনিক খাবার।' },
-      shortDescription: { en: 'Complete adult cat food.', bn: 'প্রাপ্তবয়স্ক বিড়ালের সম্পূর্ণ খাবার।' },
+      sku: 'CAT-001',
+      name: 'Chicken Dinner',
+      description: 'Balanced daily food.',
+      shortDescription: 'Complete adult cat food.',
       brand: 'Pet Brand',
       category: 'Cat',
       price: 850,
@@ -61,16 +50,13 @@ describe('mapStorefrontProduct', () => {
       image: '/api/media/file/chicken.jpg',
       inStock: true,
       badge: 'Sale',
-      seo: {
-        title: { en: 'Chicken Dinner SEO', bn: 'চিকেন ডিনার এসইও' },
-        description: { en: 'Shop Chicken Dinner.', bn: 'চিকেন ডিনার কিনুন।' },
-      },
+      seo: { title: 'Chicken Dinner SEO', description: 'Shop Chicken Dinner.' },
     })
   })
 
-  it('falls back safely when optional localized values and populated media are missing', () => {
+  it('falls back safely when optional values and populated media are missing', () => {
     const product = mapStorefrontProduct({
-      ...englishProduct,
+      ...document,
       brand: 3,
       categories: [5],
       petTypes: null,
@@ -87,7 +73,7 @@ describe('mapStorefrontProduct', () => {
       category: 'Other',
       image: '/media/petzone-logo.png',
       inStock: false,
-      name: { en: 'Chicken Dinner', bn: 'Chicken Dinner' },
+      name: 'Chicken Dinner',
     })
     expect(product).not.toHaveProperty('compareAtPrice')
     expect(product).not.toHaveProperty('description')

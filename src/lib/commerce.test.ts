@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addCartItem, bKashFee, cartTotal, checkoutTotal, filterProducts, normalizeCatalogFilters, recommendCartProducts, shippingQuote, type CartItem, type Product } from './commerce'
 
-const product: Product = { id: 'royal-canin', slug: 'royal-canin', name: { en: 'Royal Canin', bn: 'রয়্যাল ক্যানিন' }, brand: 'Royal Canin', category: 'Cat', price: 2850, weightGrams: 1000, image: '/media/royal-canin-cat-food.jpg', inStock: true }
+const product: Product = { id: 'royal-canin', slug: 'royal-canin', name: 'Royal Canin', brand: 'Royal Canin', category: 'Cat', price: 2850, weightGrams: 1000, image: '/media/royal-canin-cat-food.jpg', inStock: true }
 
 describe('commerce', () => {
   it('adds and increments the same product without duplicate lines', () => {
@@ -14,13 +14,13 @@ describe('commerce', () => {
     expect(cartTotal([{ product, quantity: 2 } satisfies CartItem])).toBe(5700)
   })
 
-  it('filters products by localized search and brand', () => {
-    expect(filterProducts([product], { query: 'রয়্যাল', brand: 'Royal Canin' })).toEqual([product])
+  it('filters products by plain-text search and brand', () => {
+    expect(filterProducts([product], { query: 'royal', brand: 'Royal Canin' })).toEqual([product])
     expect(filterProducts([product], { query: 'dog', brand: 'All' })).toEqual([])
   })
 
   it('combines query, brand, pet, and inclusive price filters', () => {
-    expect(filterProducts([product], { query: 'রয়্যাল', brand: 'Royal Canin', pet: 'Cat', minPrice: 2850, maxPrice: 2850 })).toEqual([product])
+    expect(filterProducts([product], { query: 'royal', brand: 'Royal Canin', pet: 'Cat', minPrice: 2850, maxPrice: 2850 })).toEqual([product])
     expect(filterProducts([product], { query: '', brand: 'All', pet: 'Dog', minPrice: 0, maxPrice: 9999 })).toEqual([])
     expect(filterProducts([product], { query: '', brand: 'All', pet: 'All', minPrice: 2851, maxPrice: 9999 })).toEqual([])
   })

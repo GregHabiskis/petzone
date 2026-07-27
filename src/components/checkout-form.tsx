@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '@/components/store-provider'
-import { cartTotal, cartWeightGrams, formatBDT, shippingQuote, type PaymentMethod, type ShippingMethod } from '@/lib/commerce'
+import { cartLineKey, cartTotal, cartWeightGrams, formatBDT, shippingQuote, type PaymentMethod, type ShippingMethod } from '@/lib/commerce'
 import { calculateDiscountedTotals } from '@/lib/coupons'
+import { analyticsItem, trackEcommerceEvent } from '@/lib/tracking'
 
 type Customer = { firstName: string; lastName: string; phone: string; email?: string | null; streetAddress: string; city: string; postalCode: string }
 
@@ -20,9 +21,7 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   const [couponError, setCouponError] = useState('')
   const [coupon, setCoupon] = useState<{ code: string; discount: number; cartSignature: string } | null>(null)
   const subtotal = cartTotal(cart)
-  const cartSignature = cart.map(({ product, quantity }) => `${product.id}:${quantity}`).sort().join('|')
-  // One key per cart contents: retries of the same checkout are idempotent
-  // server-side, and a changed cart always gets a fresh key.
+  const cartSignature = cart.map(({ product, variant, quantity }) => `${cartLineKey(product.id, variant?.id)}:${quantity}`).sort().join('|')
   const idempotencyKey = useMemo(() => crypto.randomUUID(), [cartSignature])
   const appliedCoupon = coupon?.cartSignature === cartSignature ? coupon : null
   const weight = cartWeightGrams(cart)
@@ -30,6 +29,13 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   const totals = calculateDiscountedTotals(subtotal, appliedCoupon?.discount ?? 0, shipping.rate, paymentMethod)
   const fee = totals.fee
   const total = totals.total
+  const checkoutTracked = useRef(false)
+
+  useEffect(() => {
+    if (!cart.length || checkoutTracked.current) return
+    checkoutTracked.current = true
+    trackEcommerceEvent({ name: 'begin_checkout', currency: 'BDT', value: subtotal, items: cart.map(analyticsItem) })
+  }, [cart, subtotal])
 
   if (result) return <section className="section shell"><div className="status-message order-success"><h1>Order received.</h1><p>Your order number is <strong>{result.orderNumber}</strong>. Track it from your protected order history.</p><Link className="primary-button" href="/orders">View my orders</Link></div></section>
 
@@ -41,7 +47,7 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ code: couponInput, items: cart.map(({ product, quantity }) => ({ productId: product.slug, quantity })), shippingMethod, paymentMethod }),
+      body: JSON.stringify({ code: couponInput, items: cart.map(({ product, variant, quantity }) => ({ productId: product.slug, ...(variant ? { variantId: variant.id } : {}), quantity })), shippingMethod, paymentMethod }),
     })
     const body = await response.json()
     setCouponPending(false)
@@ -62,7 +68,7 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
     const response = await fetch('/api/store/orders', {
       method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include',
       body: JSON.stringify({
-        items: cart.map(({ product, quantity }) => ({ productId: product.slug, quantity })),
+        items: cart.map(({ product, variant, quantity }) => ({ productId: product.slug, ...(variant ? { variantId: variant.id } : {}), quantity })),
         contact: { firstName: form.get('firstName'), lastName: form.get('lastName'), phone: form.get('phone'), email: form.get('email'), streetAddress: form.get('streetAddress'), city: form.get('city'), postalCode: form.get('postalCode') },
         shippingMethod, paymentMethod, bkashNumber: form.get('bkashNumber'), bkashTransactionId: form.get('bkashTransactionId'),
         termsAccepted: true, privacyAccepted: true, note: form.get('note'), couponCode: appliedCoupon?.code, idempotencyKey,
@@ -71,6 +77,9 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
     const body = await response.json()
     setPending(false)
     if (!response.ok) return setError(body.error || 'Could not place the order.')
+    if (typeof body.orderNumber === 'string' && typeof body.total === 'number' && Number.isFinite(body.total)) {
+      trackEcommerceEvent({ name: 'purchase', transaction_id: body.orderNumber, currency: 'BDT', value: body.total, shipping: shipping.rate, items: cart.map(analyticsItem) })
+    }
     clearCart()
     setResult(body)
   }
@@ -79,11 +88,10 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
 
   <h2>Shipping</h2><label className="payment-option"><input type="radio" name="shipping" checked={shippingMethod === 'home_delivery'} onChange={() => setShippingMethod('home_delivery')} /> Home Delivery — calculated by total cart weight</label><label className="payment-option"><input type="radio" name="shipping" checked={shippingMethod === 'local_pickup'} onChange={() => setShippingMethod('local_pickup')} /> Local pickup — free</label>
 
-  <h2>Payment</h2><label className="payment-option"><input type="radio" name="payment" checked={paymentMethod === 'bkash'} onChange={() => setPaymentMethod('bkash')} /> bKash SEND MONEY — 1.85% fee</label><label className="payment-option"><input type="radio" name="payment" checked={paymentMethod === 'bank_transfer'} onChange={() => setPaymentMethod('bank_transfer')} /> Bank transfer</label><label className="payment-option"><input type="radio" name="payment" checked={paymentMethod === 'cash_on_delivery'} onChange={() => setPaymentMethod('cash_on_delivery')} /> Cash on Delivery</label>
+  <h2>Payment</h2><label className="payment-option"><input type="radio" name="payment" checked={paymentMethod === 'bkash'} onChange={() => setPaymentMethod('bkash')} /> bKash SEND MONEY — 1.85% fee</label><label className="payment-option"><input type="radio" name="payment" checked={paymentMethod === 'cash_on_delivery'} onChange={() => setPaymentMethod('cash_on_delivery')} /> Cash on Delivery</label>
   {paymentMethod === 'bkash' && <div className="payment-details"><p>Send Money to <strong>+8801787-101001</strong>, including the 1.85% fee shown in your order summary.</p><div className="two-col"><div className="field"><label htmlFor="bkashNumber">Your bKash number</label><input id="bkashNumber" name="bkashNumber" type="tel" required /></div><div className="field"><label htmlFor="bkashTransactionId">bKash Transaction ID</label><input id="bkashTransactionId" name="bkashTransactionId" required /></div></div></div>}
-  {paymentMethod === 'bank_transfer' && <div className="payment-details"><p>Bank details will be published here before this payment method is enabled for production.</p></div>}
   <div className="field"><label htmlFor="note">Order note (optional)</label><textarea id="note" name="note" /></div>
   <p className="consent-text">By placing an order on our website, you are agreeing with our <Link href="/terms-and-conditions" target="_blank">Terms & Conditions</Link> and <Link href="/privacy-policy" target="_blank">Privacy Policy</Link>.</p>
   {error && <p className="form-error" role="alert">{error}</p>}</div>
-  <aside className="summary-card"><h2>Your order</h2>{cart.map((item) => <div className="summary-line" key={item.product.id}><span>{item.product.name.en} × {item.quantity}</span><b>{formatBDT(item.product.price * item.quantity)}</b></div>)}<div className="coupon-control"><label htmlFor="couponCode">Coupon code</label><div><input id="couponCode" value={couponInput} onChange={(event) => setCouponInput(event.target.value)} disabled={Boolean(appliedCoupon) || !cart.length} /><button type="button" onClick={applyCoupon} disabled={couponPending || Boolean(appliedCoupon) || !couponInput.trim() || !cart.length}>{couponPending ? 'Applying…' : 'Apply coupon'}</button></div>{appliedCoupon && <p className="coupon-success" role="status"><strong>{appliedCoupon.code} applied</strong><button type="button" aria-label="Remove coupon" onClick={() => { setCoupon(null); setCouponInput(''); setCouponError('') }}>Remove</button></p>}{couponError && <p className="form-error" role="alert">{couponError}</p>}</div><div className="summary-line"><span>Weight</span><span>{(weight / 1000).toFixed(2)} kg</span></div>{appliedCoupon && <><div className="summary-line"><span>Subtotal</span><span>{formatBDT(subtotal)}</span></div><div className="summary-line coupon-discount"><span>Coupon discount</span><span>-{formatBDT(appliedCoupon.discount)}</span></div></>}<div className="summary-line"><span>{shipping.shippingClass}</span><span>{formatBDT(shipping.rate)}</span></div>{fee > 0 && <div className="summary-line"><span>bKash fee (1.85%)</span><span>{formatBDT(fee)}</span></div>}<div className="summary-line total"><span>Total</span><span>{formatBDT(total)}</span></div><button className="primary-button" disabled={!cart.length || pending}>{pending ? 'Placing order…' : `Place order · ${formatBDT(total)}`}</button>{!cart.length && <p className="empty-cart-help">Your cart is empty. <Link href="/shop">Return to shop</Link>.</p>}<p><small>Authenticated checkout · Delivery across Bangladesh</small></p></aside></form></section>
+  <aside className="summary-card"><h2>Your order</h2>{cart.map((item) => <div className="summary-line" key={item.product.id}><span>{item.product.name} × {item.quantity}</span><b>{formatBDT(item.product.price * item.quantity)}</b></div>)}<div className="coupon-control"><label htmlFor="couponCode">Coupon code</label><div><input id="couponCode" value={couponInput} onChange={(event) => setCouponInput(event.target.value)} disabled={Boolean(appliedCoupon) || !cart.length} /><button type="button" onClick={applyCoupon} disabled={couponPending || Boolean(appliedCoupon) || !couponInput.trim() || !cart.length}>{couponPending ? 'Applying…' : 'Apply coupon'}</button></div>{appliedCoupon && <p className="coupon-success" role="status"><strong>{appliedCoupon.code} applied</strong><button type="button" aria-label="Remove coupon" onClick={() => { setCoupon(null); setCouponInput(''); setCouponError('') }}>Remove</button></p>}{couponError && <p className="form-error" role="alert">{couponError}</p>}</div><div className="summary-line"><span>Weight</span><span>{(weight / 1000).toFixed(2)} kg</span></div>{appliedCoupon && <><div className="summary-line"><span>Subtotal</span><span>{formatBDT(subtotal)}</span></div><div className="summary-line coupon-discount"><span>Coupon discount</span><span>-{formatBDT(appliedCoupon.discount)}</span></div></>}<div className="summary-line"><span>{shipping.shippingClass}</span><span>{formatBDT(shipping.rate)}</span></div>{fee > 0 && <div className="summary-line"><span>bKash fee (1.85%)</span><span>{formatBDT(fee)}</span></div>}<div className="summary-line total"><span>Total</span><span>{formatBDT(total)}</span></div><button className="primary-button" disabled={!cart.length || pending}>{pending ? 'Placing order…' : `Place order · ${formatBDT(total)}`}</button>{!cart.length && <p className="empty-cart-help">Your cart is empty. <Link href="/shop">Return to shop</Link>.</p>}<p><small>Authenticated checkout · Delivery across Bangladesh</small></p></aside></form></section>
 }

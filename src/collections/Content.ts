@@ -1,5 +1,7 @@
 import type { Access, CollectionConfig } from 'payload'
+import { validateCanonical } from '@/lib/metadata'
 import { isStaff } from './Users'
+import { PAGE_LAYOUT_BLOCKS, pageHeroFields, validatePageLayout, type LayoutValue } from '../blocks/page-blocks'
 
 // Public readers only ever see published documents; staff see drafts too.
 // Without this, Payload's default access would let any authenticated user
@@ -18,7 +20,7 @@ const seo = {
     { name: 'title', type: 'text' as const, localized: true },
     { name: 'description', type: 'textarea' as const, localized: true },
     { name: 'image', type: 'relationship' as const, relationTo: 'media' as const },
-    { name: 'canonical', type: 'text' as const },
+    { name: 'canonical', type: 'text' as const, validate: validateCanonical },
     { name: 'noIndex', type: 'checkbox' as const },
   ],
 }
@@ -32,7 +34,19 @@ export const Pages: CollectionConfig = {
     { name: 'title', type: 'text', localized: true, required: true },
     { name: 'slug', type: 'text', unique: true, index: true, required: true },
     { name: 'heroImage', type: 'relationship', relationTo: 'media' },
+    { name: 'hero', type: 'group', fields: pageHeroFields },
     { name: 'content', type: 'richText', localized: true, admin: { style: { minHeight: '500px' } } },
+    {
+      name: 'layout',
+      type: 'blocks',
+      blocks: PAGE_LAYOUT_BLOCKS,
+      maxRows: 30,
+      admin: { initCollapsed: true },
+      validate: (value, { data }) => {
+        const page = data as { slug?: unknown } | undefined
+        return validatePageLayout(value as LayoutValue, typeof page?.slug === 'string' ? page.slug : undefined)
+      },
+    },
     seo,
   ],
 }
@@ -45,9 +59,9 @@ export const Posts: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text', localized: true, required: true },
     { name: 'slug', type: 'text', unique: true, index: true, required: true },
+    { name: 'category', type: 'text', required: true },
     { name: 'excerpt', type: 'textarea', localized: true },
     { name: 'content', type: 'richText', localized: true, admin: { style: { minHeight: '500px' } } },
-    { name: 'contentHtml', type: 'code', admin: { description: 'Optional raw HTML — overrides the rich text content when filled. Must be sanitized before any frontend rendering.' } },
     { name: 'featuredImage', type: 'relationship', relationTo: 'media' },
     { name: 'publishedAt', type: 'date' },
     seo,
