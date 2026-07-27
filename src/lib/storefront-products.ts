@@ -5,22 +5,33 @@ import { normalizeMediaURL } from './media-url'
 
 const FALLBACK_IMAGE = '/media/petzone-logo.png'
 
-function relationshipName(value: number | Brand): string | undefined {
-  return typeof value === 'object' ? value.name : undefined
+/** Catalog cards/search never need Lexical bodies — keep the Netlify payload small. */
+const CATALOG_SELECT = {
+  name: true,
+  slug: true,
+  sku: true,
+  shortDescription: true,
+  brand: true,
+  categories: true,
+  petTypes: true,
+  price: true,
+  weightGrams: true,
+  compareAtPrice: true,
+  stock: true,
+  images: true,
+  featured: true,
+  featuredOrder: true,
+  variants: true,
+  seo: true,
+  productType: true,
+} as const
+
+function relationshipName(value: number | Brand | null | undefined): string | undefined {
+  return value && typeof value === 'object' ? value.name : undefined
 }
 
 function mediaURL(value: number | Media | null | undefined): string | undefined {
   return value && typeof value === 'object' ? normalizeMediaURL(value.url) : undefined
-}
-
-function richTextToPlainText(value: unknown): string | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const node = value as { root?: unknown; text?: unknown; children?: unknown }
-  if (node.root) return richTextToPlainText(node.root)
-  if (typeof node.text === 'string') return node.text
-  if (!Array.isArray(node.children)) return undefined
-  const text = node.children.map(richTextToPlainText).filter(Boolean).join(' ').trim()
-  return text || undefined
 }
 
 export function mapStorefrontProduct(document: PayloadProduct): Product {
@@ -28,25 +39,24 @@ export function mapStorefrontProduct(document: PayloadProduct): Product {
     if (!variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null) return []
     return [{ id: variant.id, name: variant.name, sku: variant.sku, price: variant.price, weightGrams: variant.weightGrams, stock: variant.stock, inStock: variant.stock > 0, ...(typeof variant.compareAtPrice === 'number' ? { compareAtPrice: variant.compareAtPrice } : {}) }]
   })
-  const description = richTextToPlainText(document.description)
   const seoImage = mediaURL(document.seo?.image)
   const category = document.petTypes?.[0]
     ?? document.categories?.map(relationshipName).find(Boolean)
     ?? 'Other'
+  const images = Array.isArray(document.images) ? document.images : []
 
   return {
     id: String(document.id),
     slug: document.slug,
     sku: document.sku,
     name: document.name,
-    ...(description ? { description } : {}),
     ...(document.shortDescription ? { shortDescription: document.shortDescription } : {}),
     brand: relationshipName(document.brand) ?? 'Unknown brand',
     category,
     price: variants.length ? Math.min(...variants.map((variant) => variant.price)) : document.price,
     weightGrams: document.weightGrams,
     ...(typeof document.compareAtPrice === 'number' ? { compareAtPrice: document.compareAtPrice } : {}),
-    image: mediaURL(document.images[0]) ?? FALLBACK_IMAGE,
+    image: mediaURL(images[0]) ?? FALLBACK_IMAGE,
     inStock: variants.length ? variants.some((variant) => variant.inStock) : document.stock > 0,
     ...(document.featured ? { featured: true } : {}),
     ...(typeof document.featuredOrder === 'number' ? { featuredOrder: document.featuredOrder } : {}),
@@ -71,15 +81,15 @@ export const getStorefrontProducts = cache(async (): Promise<Product[]> => {
     import('@payload-config'),
   ])
   const payload = await getPayload({ config })
-  const query = {
-    collection: 'products' as const,
+  const result = await payload.find({
+    collection: 'products',
     depth: 1,
     limit: 1000,
     overrideAccess: false,
     sort: 'name',
-  }
-  const result = await payload.find(query)
-  return result.docs.map(mapStorefrontProduct)
+    select: CATALOG_SELECT,
+  })
+  return result.docs.map((document) => mapStorefrontProduct(document as PayloadProduct))
 })
 
 export const getStorefrontProductBySlug = cache(async (slug: string): Promise<Product | undefined> => {
@@ -93,14 +103,13 @@ export const getStorefrontProductDocuments = cache(async (slug: string): Promise
     import('@payload-config'),
   ])
   const payload = await getPayload({ config })
-  const query = {
-    collection: 'products' as const,
+  const result = await payload.find({
+    collection: 'products',
     where: { slug: { equals: slug } },
     depth: 1,
     limit: 1,
     overrideAccess: false,
-  }
-  const result = await payload.find(query)
+  })
   return result.docs[0]
 })
 

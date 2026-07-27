@@ -40,7 +40,6 @@ describe('mapStorefrontProduct', () => {
       slug: 'chicken-dinner',
       sku: 'CAT-001',
       name: 'Chicken Dinner',
-      description: 'Balanced daily food.',
       shortDescription: 'Complete adult cat food.',
       brand: 'Pet Brand',
       category: 'Cat',
