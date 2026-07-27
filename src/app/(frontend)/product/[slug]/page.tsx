@@ -7,6 +7,7 @@ import { ProductReviews } from '@/components/product-reviews'
 import { ProductViewTracker } from '@/components/product-view-tracker'
 import { formatBDT } from '@/lib/commerce'
 import { getCurrentUser } from '@/lib/current-user'
+import { normalizeMediaURL } from '@/lib/media-url'
 import { productPageMetadata } from '@/lib/product-seo'
 import { getStorefrontProductBySlug, getStorefrontProductDocuments, getStorefrontProducts } from '@/lib/storefront-products'
 
@@ -27,7 +28,20 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     getStorefrontProductDocuments(slug),
   ])
   if (!product || !documents) notFound()
-  const images = documents.images.flatMap<GalleryImage>((image) => typeof image === 'object' && image.url ? [{ id: String(image.id), url: image.url, ...(image.sizes?.thumbnail?.url ? { thumbnailURL: image.sizes.thumbnail.url } : {}), alt: image.alt || product.name, ...(image.width ? { width: image.width } : {}), ...(image.height ? { height: image.height } : {}) }] : [])
+  const images = documents.images.flatMap<GalleryImage>((image) => {
+    if (typeof image !== 'object' || !image) return []
+    const url = normalizeMediaURL(image.url)
+    if (!url) return []
+    const thumbnailURL = normalizeMediaURL(image.sizes?.thumbnail?.url)
+    return [{
+      id: String(image.id),
+      url,
+      ...(thumbnailURL ? { thumbnailURL } : {}),
+      alt: image.alt || product.name,
+      ...(image.width ? { width: image.width } : {}),
+      ...(image.height ? { height: image.height } : {}),
+    }]
+  })
   const related = products
     .filter((candidate) => candidate.id !== product.id && (candidate.category === product.category || candidate.brand === product.brand))
     .slice(0, 4)

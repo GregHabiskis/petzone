@@ -63,4 +63,19 @@ describe('Page layout rendering', () => {
     expect(screen.getByText('যত্ন এক')).toBeInTheDocument()
     expect(screen.queryByText('যত্ন দুই')).not.toBeInTheDocument()
   })
+
+  it('falls back to catalog products when no featured flags are set', async () => {
+    const products = [
+      { id: '1', name: 'Catalog one', featured: false, price: 300 },
+      { id: '2', name: 'Catalog two', featured: false, price: 400 },
+    ]
+    const view = await PageLayout({
+      blocks: [{ id: 'products', blockType: 'productArchive', heading: 'Featured', source: 'featured', limit: 1 }],
+      products: products as never,
+      posts: [],
+    })
+    render(view)
+    expect(screen.getByText('Catalog one')).toBeInTheDocument()
+    expect(screen.queryByText('Catalog two')).not.toBeInTheDocument()
+  })
 })

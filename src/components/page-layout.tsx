@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Heart, PawPrint, ShieldCheck, Stethoscope, Truck } from 'lucide-react'
 import type { Media, Post } from '@/payload-types'
 import type { Product } from '@/lib/commerce'
+import { normalizeMediaURL } from '@/lib/media-url'
 import { getStorefrontPosts } from '@/lib/storefront-content'
 import { getStorefrontProducts } from '@/lib/storefront-products'
 import { APPLICATION_SLOTS, type ApplicationSlot, validateCMSHref } from '@/blocks/page-blocks'
@@ -33,7 +34,8 @@ type LayoutBlock = {
 type SlotRegistry = Partial<Record<ApplicationSlot, React.ReactNode>>
 
 function mediaData(value: MediaValue | undefined) {
-  return value && typeof value === 'object' && value.url ? { url: value.url, alt: value.alt || '', width: value.width || undefined, height: value.height || undefined } : undefined
+  const url = value && typeof value === 'object' ? normalizeMediaURL(value.url) : undefined
+  return url ? { url, alt: (value && typeof value === 'object' && value.alt) || '', width: (value && typeof value === 'object' && value.width) || undefined, height: (value && typeof value === 'object' && value.height) || undefined } : undefined
 }
 
 function CTAList({ actions: value }: { actions?: Action[] | null }) {
@@ -59,14 +61,20 @@ function BlockHeading({ block }: { block: LayoutBlock }) {
 
 function selectProducts(block: LayoutBlock, products: Product[]) {
   const limit = Math.min(12, Math.max(1, Number(block.limit) || 4))
-  const selected = block.source === 'manual'
-    ? (Array.isArray(block.products) ? block.products.map(idOf).flatMap((id) => products.filter((product) => product.id === id)) : [])
-    : block.source === 'offers'
-      ? products.filter((product) => product.compareAtPrice && product.compareAtPrice > product.price)
-      : block.source === 'featured'
-        ? products.filter((product) => product.featured).sort((a, b) => (a.featuredOrder ?? Number.MAX_SAFE_INTEGER) - (b.featuredOrder ?? Number.MAX_SAFE_INTEGER))
-        : products
-  return selected.slice(0, limit)
+  if (block.source === 'manual') {
+    return (Array.isArray(block.products) ? block.products.map(idOf).flatMap((id) => products.filter((product) => product.id === id)) : []).slice(0, limit)
+  }
+  if (block.source === 'offers') {
+    return products.filter((product) => product.compareAtPrice && product.compareAtPrice > product.price).slice(0, limit)
+  }
+  if (block.source === 'featured') {
+    const featured = products
+      .filter((product) => product.featured)
+      .sort((a, b) => (a.featuredOrder ?? Number.MAX_SAFE_INTEGER) - (b.featuredOrder ?? Number.MAX_SAFE_INTEGER))
+    // Fall back to the first catalog page so homepage never renders an empty featured grid.
+    return (featured.length ? featured : products).slice(0, limit)
+  }
+  return products.slice(0, limit)
 }
 
 function selectPosts(block: LayoutBlock, posts: Post[]) {

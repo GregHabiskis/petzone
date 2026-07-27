@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import type { Brand, Media, Product as PayloadProduct } from '@/payload-types'
 import type { Product } from './commerce'
+import { normalizeMediaURL } from './media-url'
 
 const FALLBACK_IMAGE = '/media/petzone-logo.png'
 
@@ -9,7 +10,7 @@ function relationshipName(value: number | Brand): string | undefined {
 }
 
 function mediaURL(value: number | Media | null | undefined): string | undefined {
-  return value && typeof value === 'object' ? value.url ?? undefined : undefined
+  return value && typeof value === 'object' ? normalizeMediaURL(value.url) : undefined
 }
 
 function richTextToPlainText(value: unknown): string | undefined {

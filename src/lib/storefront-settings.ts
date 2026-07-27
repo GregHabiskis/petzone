@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import type { SiteSetting } from '@/payload-types'
+import { normalizeMediaURL } from './media-url'
 import { normalizeGA4ID, normalizeGTMID, normalizeMetaPixelID } from './tracking'
 
 export type StorefrontSettings = {
@@ -59,9 +60,14 @@ export const getStorefrontSettings = cache(async (): Promise<StorefrontSettings>
     }
   }
 
+  const logo = settings.logo && typeof settings.logo === 'object' ? normalizeMediaURL(settings.logo.url) : undefined
+  const defaultSeoImage = settings.defaultSeo?.image && typeof settings.defaultSeo.image === 'object'
+    ? normalizeMediaURL(settings.defaultSeo.image.url)
+    : undefined
+
   return {
     ...(settings.announcement ? { announcement: settings.announcement } : {}),
-    ...(settings.logo && typeof settings.logo === 'object' && settings.logo.url ? { logo: settings.logo.url } : {}),
+    ...(logo ? { logo } : {}),
     contact: {
       ...(settings.contact?.phone ? { phone: settings.contact.phone } : {}),
       ...(settings.contact?.email ? { email: settings.contact.email } : {}),
@@ -88,7 +94,7 @@ export const getStorefrontSettings = cache(async (): Promise<StorefrontSettings>
       defaultSeo: {
         ...(settings.defaultSeo.title ? { title: settings.defaultSeo.title } : {}),
         ...(settings.defaultSeo.description ? { description: settings.defaultSeo.description } : {}),
-        ...(settings.defaultSeo.image && typeof settings.defaultSeo.image === 'object' && settings.defaultSeo.image.url ? { image: settings.defaultSeo.image.url } : {}),
+        ...(defaultSeoImage ? { image: defaultSeoImage } : {}),
       },
     } : {}),
     analytics: {

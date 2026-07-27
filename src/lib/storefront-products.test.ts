@@ -54,6 +54,33 @@ describe('mapStorefrontProduct', () => {
     })
   })
 
+  it('normalizes absolute Payload media URLs for next/image', () => {
+    const product = mapStorefrontProduct({
+      ...document,
+      images: [{
+        id: 8,
+        alt: 'Chicken Dinner bag',
+        url: 'https://petzonekhulna.netlify.app/api/media/file/chicken.jpg?prefix=media',
+        updatedAt: '',
+        createdAt: '',
+      }],
+      seo: {
+        title: 'Chicken Dinner SEO',
+        description: 'Shop Chicken Dinner.',
+        image: {
+          id: 9,
+          alt: 'SEO',
+          url: 'https://petzone.com.bd/api/media/file/seo.jpg?prefix=media',
+          updatedAt: '',
+          createdAt: '',
+        },
+      },
+    })
+
+    expect(product.image).toBe('/api/media/file/chicken.jpg?prefix=media')
+    expect(product.seo?.image).toBe('/api/media/file/seo.jpg?prefix=media')
+  })
+
   it('falls back safely when optional values and populated media are missing', () => {
     const product = mapStorefrontProduct({
       ...document,

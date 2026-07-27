@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { normalizeMediaURL } from './media-url'
 
 const FALLBACK_TITLE = 'Pet Zone - Pet Food, Accessories & Care in Bangladesh'
 const FALLBACK_DESCRIPTION = 'Authentic pet food, medicine, accessories and trusted vet care across Bangladesh.'
@@ -25,8 +26,8 @@ type SettingsValue = {
 }
 
 function mediaURL(value: MediaValue): string | undefined {
-  if (typeof value === 'string') return value
-  return value && typeof value === 'object' && value.url ? value.url : undefined
+  if (typeof value === 'string') return normalizeMediaURL(value)
+  return value && typeof value === 'object' ? normalizeMediaURL(value.url) : undefined
 }
 
 export function normalizeCanonical(value: string | null | undefined, fallback: string, siteURL = process.env.NEXT_PUBLIC_SITE_URL): string {
