@@ -80,14 +80,14 @@ Contains 6 JPEG files with SHA-256 checksums in `manifest.json`.
 
 ### Restore procedure
 
-Media files are stored in Supabase S3 Storage (`payload-media/media/` prefix).
+Media files are stored in Supabase S3 Storage (`$SUPABASE_STORAGE_BUCKET/media/` prefix).
 To restore:
 
 1. Use Supabase Storage dashboard to upload files from `backups/media/`
 2. Or use the S3 API:
    ```bash
    # Requires AWS CLI configured with Supabase S3 credentials
-   aws s3 cp backups/media/ s3://payload-media/media/ --recursive \
+   aws s3 cp backups/media/ "s3://$SUPABASE_STORAGE_BUCKET/media/" --recursive \
      --endpoint-url <SUPABASE_S3_ENDPOINT>
    ```
 3. Verify via Payload Admin that all 6 Media records show correct images
@@ -181,5 +181,5 @@ separate `.env.test` with its credentials.
 | Node version | 22.23.1 |
 | Payload version | ^3.86.0 |
 | Supabase project | `sqwmabfgiofwtzbylmlg` (ap-northeast-1) |
-| Storage bucket | `payload-media` |
+| Storage bucket | Configured via `SUPABASE_STORAGE_BUCKET` |
 | Production URL | Configured via `NEXT_PUBLIC_SITE_URL` |
