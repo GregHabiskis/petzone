@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
   output: process.env.NETLIFY === 'true' ? undefined : 'standalone',
   images: {
     formats: ['image/avif', 'image/webp'],
+    // Payload S3 media URLs are same-origin `/api/media/file/…?prefix=media`.
+    // Next 16 rejects local query strings unless localPatterns allows them.
+    localPatterns: [
+      { pathname: '/api/media/**' },
+      { pathname: '/media/**' },
+    ],
     remotePatterns: [
       { protocol: 'https', hostname: 'petzone.com.bd' },
       { protocol: 'https', hostname: 'www.petzone.com.bd' },

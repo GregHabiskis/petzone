@@ -25,9 +25,18 @@ describe('commerce', () => {
     expect(filterProducts([product], { query: '', brand: 'All', pet: 'All', minPrice: 2851, maxPrice: 9999 })).toEqual([])
   })
 
+  it('matches any petTypes entry, not only the primary category', () => {
+    const multi = { ...product, id: 'multi', category: 'Cat', petTypes: ['Cat', 'Dog', 'Rabbit'] }
+    expect(filterProducts([multi], { query: '', brand: 'All', pet: 'Dog' })).toEqual([multi])
+    expect(filterProducts([multi], { query: '', brand: 'All', pet: 'Rabbit' })).toEqual([multi])
+    expect(filterProducts([multi], { query: '', brand: 'All', pet: 'Bird' })).toEqual([])
+  })
+
   it('normalizes invalid and out-of-range catalog URL values safely', () => {
     expect(normalizeCatalogFilters([product], { brand: ' ', pet: 'Lizard', minPrice: '-10', maxPrice: 'oops', query: ' cat ' })).toEqual({ query: 'cat', brand: 'All', pet: 'All', minPrice: 2850, maxPrice: 2850, priceFloor: 2850, priceCeiling: 2850 })
     expect(normalizeCatalogFilters([{ ...product, price: 100 }, product], { minPrice: '3000', maxPrice: '50' })).toMatchObject({ minPrice: 100, maxPrice: 2850 })
+    expect(normalizeCatalogFilters([product], { pet: 'dog' })).toMatchObject({ pet: 'Dog' })
+    expect(normalizeCatalogFilters([product], { pet: 'RABBIT' })).toMatchObject({ pet: 'Rabbit' })
   })
 
   it('preserves linked brands and every supported pet type for zero-result states', () => {

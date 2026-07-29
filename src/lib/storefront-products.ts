@@ -1,9 +1,7 @@
 import { cache } from 'react'
 import type { Brand, Media, Product as PayloadProduct } from '@/payload-types'
 import type { Product } from './commerce'
-import { normalizeMediaURL } from './media-url'
-
-const FALLBACK_IMAGE = '/media/petzone-logo.png'
+import { FALLBACK_PRODUCT_IMAGE, normalizeMediaURL } from './media-url'
 
 /** Catalog cards/search never need Lexical bodies — keep the Netlify payload small. */
 const CATALOG_SELECT = {
@@ -31,7 +29,10 @@ function relationshipName(value: number | Brand | null | undefined): string | un
 }
 
 function mediaURL(value: number | Media | null | undefined): string | undefined {
-  return value && typeof value === 'object' ? normalizeMediaURL(value.url) : undefined
+  if (!value || typeof value !== 'object') return undefined
+  return normalizeMediaURL(value.sizes?.card?.url)
+    ?? normalizeMediaURL(value.url)
+    ?? normalizeMediaURL(value.thumbnailURL)
 }
 
 export function mapStorefrontProduct(document: PayloadProduct): Product {
@@ -40,10 +41,14 @@ export function mapStorefrontProduct(document: PayloadProduct): Product {
     return [{ id: variant.id, name: variant.name, sku: variant.sku, price: variant.price, weightGrams: variant.weightGrams, stock: variant.stock, inStock: variant.stock > 0, ...(typeof variant.compareAtPrice === 'number' ? { compareAtPrice: variant.compareAtPrice } : {}) }]
   })
   const seoImage = mediaURL(document.seo?.image)
-  const category = document.petTypes?.[0]
+  const petTypes = Array.isArray(document.petTypes)
+    ? document.petTypes.filter((pet): pet is NonNullable<typeof pet> => Boolean(pet))
+    : []
+  const category = petTypes[0]
     ?? document.categories?.map(relationshipName).find(Boolean)
     ?? 'Other'
   const images = Array.isArray(document.images) ? document.images : []
+  const image = images.map((entry) => mediaURL(entry)).find(Boolean) ?? FALLBACK_PRODUCT_IMAGE
 
   return {
     id: String(document.id),
@@ -53,10 +58,11 @@ export function mapStorefrontProduct(document: PayloadProduct): Product {
     ...(document.shortDescription ? { shortDescription: document.shortDescription } : {}),
     brand: relationshipName(document.brand) ?? 'Unknown brand',
     category,
+    ...(petTypes.length ? { petTypes: [...petTypes] } : {}),
     price: variants.length ? Math.min(...variants.map((variant) => variant.price)) : document.price,
     weightGrams: document.weightGrams,
     ...(typeof document.compareAtPrice === 'number' ? { compareAtPrice: document.compareAtPrice } : {}),
-    image: mediaURL(images[0]) ?? FALLBACK_IMAGE,
+    image,
     inStock: variants.length ? variants.some((variant) => variant.inStock) : document.stock > 0,
     ...(document.featured ? { featured: true } : {}),
     ...(typeof document.featuredOrder === 'number' ? { featuredOrder: document.featuredOrder } : {}),

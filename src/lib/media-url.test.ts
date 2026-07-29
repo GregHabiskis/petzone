@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeMediaURL } from './media-url'
+import { FALLBACK_PRODUCT_IMAGE, normalizeMediaURL, storefrontImageSrc } from './media-url'
 
 describe('normalizeMediaURL', () => {
   it('keeps root-relative media paths', () => {
@@ -20,10 +20,22 @@ describe('normalizeMediaURL', () => {
     ).toBe('/media/petzone-logo.png')
   })
 
+  it('encodes media filename segments safely for next/image', () => {
+    expect(normalizeMediaURL('/api/media/file/Cat Food.jpg?prefix=media')).toBe(
+      '/api/media/file/Cat%20Food.jpg?prefix=media',
+    )
+  })
+
   it('returns undefined for empty values and keeps non-media absolute URLs', () => {
     expect(normalizeMediaURL(undefined)).toBeUndefined()
     expect(normalizeMediaURL('')).toBeUndefined()
     expect(normalizeMediaURL('   ')).toBeUndefined()
     expect(normalizeMediaURL('https://cdn.example.com/x.jpg')).toBe('https://cdn.example.com/x.jpg')
+    expect(normalizeMediaURL('not a url')).toBeUndefined()
+  })
+
+  it('falls back for missing product images', () => {
+    expect(storefrontImageSrc(undefined)).toBe(FALLBACK_PRODUCT_IMAGE)
+    expect(storefrontImageSrc('/api/media/file/cat.jpg')).toBe('/api/media/file/cat.jpg')
   })
 })

@@ -85,11 +85,13 @@ Cold development compilation can exceed 60 seconds. `scripts/smoke-routes.mjs` d
 - `src/lib/coupons.ts` owns pure coupon/discount calculations; route handlers perform Payload lookup/auth/locking.
 - `src/lib/product-csv.ts` owns the stable CSV schema, parser, serializer, row validation, and error CSV.
 - `src/lib/admin-product-csv.ts` owns staff checks, relation resolution, dry-run planning, and transactional SKU upsert.
-- `src/lib/storefront-products.ts` is the live nonlocalized Payload-backed product/brand reader and storefront mapper.
+- `src/lib/storefront-products.ts` is the live nonlocalized Payload-backed product/brand reader and storefront mapper. Catalog queries use a slim `select` (no Lexical `description`/details) so layout/shop/search stay small enough for Netlify.
+- `src/lib/media-url.ts` owns `normalizeMediaURL`: Payload may emit absolute media URLs from `serverURL` (e.g. `https://petzonekhulna.netlify.app/api/media/file/…?prefix=media`); strip those to same-origin `/api/media/…` or `/media/…` before `next/image`. Never pass un-normalized absolute app media hosts to `next/image`.
 - `src/lib/storefront-content.ts` is the published Payload Page/Post reader. About, legal pages, blog listing/articles, and homepage care-guide previews use it.
-- `src/lib/storefront-settings.ts` exposes safe public Site Settings values to the storefront; `src/lib/tracking.ts` extracts validated analytics IDs from IDs or pasted URLs/snippets.
+- `src/lib/storefront-settings.ts` exposes safe public Site Settings values to the storefront; `src/lib/tracking.ts` extracts validated analytics IDs from IDs or pasted URLs/snippets. Logo and default SEO image URLs go through `normalizeMediaURL`.
 - `src/components/cms-rich-text.tsx` renders trusted Payload Lexical data. Never render `posts.contentHtml` without a strict sanitizer.
 - `src/lib/data.ts`, `src/lib/blog-data.ts`, and `src/lib/brands.ts` remain fixture/seed/test inputs, not the production catalog or blog source.
+- Homepage `productArchive` with `source: 'featured'` filters `product.featured` client-side; fall back to the first catalog page when no featured flags exist so the grid is never empty. Featured flags live on products in Payload/DB.
 
 ## Payload and Supabase
 
@@ -107,7 +109,9 @@ Collections are configured in `src/payload.config.ts`:
 - `reviews`: authenticated customer reviews keyed by product slug.
 - `site-settings`: public-read/staff-update global announcement, logo, contact, footer, analytics consent/tracking IDs, navigation data, and default SEO. The exact primary menu remains code-owned and must not be overridden by this global.
 
-`postgresAdapter` uses `push: false`. Schema changes are migration-only. Never turn development schema push back on against the shared Supabase database.
+`postgresAdapter` uses `push: false`. Schema changes are migration-only. Never turn development schema push back on against the shared Supabase database. Pool is capped at `max: 3` with short idle/connection timeouts — Supabase session pooler returns `EMAXCONNSESSION` when too many clients open (seen during Netlify static prerender and concurrent SSR).
+
+**Localization is removed.** There is no Payload `localization` config and no `localized: true` fields. Storefront/catalog/settings/Pages/products are English-only nonlocalized columns; Blog Page + Posts are Bangla as ordinary nonlocalized fields. Migration `20260727_000000_remove_localization_complete_phase_2` flattened locale rows and dropped `*_locales` tables (one-way). Do **not** recreate `products_locales` / `site_settings_navigation_locales` when production 500s mention them — that means **old localized code** is still deployed against a post-migration DB. Ship nonlocalized code instead.
 
 Migrations live under `src/migrations/` and are registered by `src/migrations/index.ts`. After a schema change:
 
@@ -119,7 +123,7 @@ Migrations live under `src/migrations/` and are registered by `src/migrations/in
 6. Apply with `pnpm exec payload migrate`.
 7. Run `pnpm exec payload migrate:status` and Supabase security/performance advisors.
 
-The coupon/order-snapshot, required-product-SKU, move-customers-out-of-admin, reviews, order-idempotency, cancellation-stock/version, bKash transaction uniqueness, variable-product catalog, variant-image, and global variant-SKU migrations are applied to the current Supabase project. `20260725_110600_add_variable_product_catalog` and `20260725_120000_add_variant_image_id` were reconstructed in Git after their already-applied live schema was discovered. `20260726_153000_enforce_global_variant_skus` is Payload batch 12 and adds variant checks, normalized parent SKU uniqueness, cross-table SKU collision triggers, and the order-item variant FK.
+The coupon/order-snapshot, required-product-SKU, move-customers-out-of-admin, reviews, order-idempotency, cancellation-stock/version, bKash transaction uniqueness, variable-product catalog, variant-image, global variant-SKU, footer/post-category/metadata, harden-payload-database-access, and remove-localization migrations are applied to the current Supabase project (`sqwmabfgiofwtzbylmlg`). `20260725_110600_add_variable_product_catalog` and `20260725_120000_add_variant_image_id` were reconstructed in Git after their already-applied live schema was discovered. `20260726_153000_enforce_global_variant_skus` is Payload batch 12. `20260727_000000_remove_localization_complete_phase_2` is batch 16.
 
 Payload uses a direct `postgres` connection and does not use the Supabase Data API for application data. Migration `20260727_081322_harden_payload_database_access` revokes current and future Data API privileges, enables non-forced RLS with explicit deny-all API policies on every public table, and pins `pz_fix_lexical_node.search_path` to `pg_catalog`. Keep this deny-by-default boundary; add explicit grants and reviewed policies only if a future feature intentionally uses the Data API.
 
@@ -243,20 +247,29 @@ Names only; never commit or print values:
 
 ## Deployment
 
-### Production — Hostinger (Docker/standalone)
+### Production target — Hostinger (Docker/standalone)
 
-Set `output: 'standalone'` in `next.config.ts` — enabled by default (no `NETLIFY` env var).
+Set `output: 'standalone'` in `next.config.ts` when `NETLIFY` is unset. Long-term production host is Hostinger Unlimited Node.
 
-### Testing — Netlify
+### Current public site — Netlify (testing + live custom domain)
 
-`netlify.toml` in the repo root configures the build:
+`petzone.com.bd` currently serves from Netlify (`petzonekhulna.netlify.app` is the site subdomain; Payload `serverURL` / `NEXT_PUBLIC_SITE_URL` may still point at either host). Treat Netlify as the live edge until Hostinger cutover.
+
+`netlify.toml`:
 - Build command: `pnpm build`
 - Publish directory: `.next`
 - Node version: 22
 
 **Config toggles in `next.config.ts`:**
-- When `NETLIFY=true`, `output` is `undefined` (Netlify's OpenNext adapter handles SSR).
-- Otherwise, `output` is `'standalone'` (Hostinger production).
+- When `NETLIFY=true`, `output` is `undefined` (Netlify OpenNext adapter).
+- Otherwise, `output` is `'standalone'` (Hostinger).
+- `images.remotePatterns` allowlists `petzone.com.bd`, `petzonekhulna.netlify.app`, `*.netlify.app`, `*.supabase.co`, localhost — belt-and-suspenders; prefer `normalizeMediaURL` relative paths.
+
+**Netlify + Supabase constraints (do not regress):**
+- Storefront layout, cart, register, and sitemap are `force-dynamic`. Do not statically prerender CMS/DB routes during `pnpm build` — prerender opened too many session-pooler clients (`EMAXCONNSESSION`, pool_size 15) and failed `/cart`.
+- Payload pg pool `max: 3`. Prefer transaction-mode pooler URL if session mode keeps exhausting under SSR.
+- Catalog `getStorefrontProducts` must stay field-slim (no Lexical description bodies in the mapped catalog). Full description/details load only on PDP via `getStorefrontProductDocuments`.
+- After pushing to `main`, confirm Netlify build **succeeded** before assuming production is fixed. Failed builds leave the previous deploy live.
 
 **Secrets scanning:**
 - `SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SITE_URL,SUPABASE_S3_REGION"` excludes two public-config keys from scanning. Real secrets (`DATABASE_URI`, `PAYLOAD_SECRET`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`) are scanned across all source and build output.
@@ -264,7 +277,8 @@ Set `output: 'standalone'` in `next.config.ts` — enabled by default (no `NETLI
 **Environment variables in Netlify:**
 - No `.env*` files are tracked in git (`.gitignore` has `.env*` with zero exceptions).
 - Import all env vars manually in the Netlify dashboard before first deploy.
-- Trigger deploy: Netlify dashboard → Deploys → Trigger deploy.
+- Prefer `NEXT_PUBLIC_SITE_URL=https://petzone.com.bd` so absolute media/canonical hosts match the custom domain.
+- Trigger deploy: Netlify dashboard → Deploys → Trigger deploy (Clear cache and deploy site when schema/media URL fixes do not appear).
 
 ## Current implementation status and deferred work
 
@@ -281,7 +295,7 @@ CSS system (`globals.css`):
 - `.product-reviews` block: `.review-card`, `.review-stars .star.filled` (orange), `.star-btn.filled`, `.review-auth-notice`, `.compare-price`.
 
 ### Lexical editor (Posts & Pages)
-Configured in `src/payload.config.ts` with all rich-text features: bold, italic, underline, strikethrough, inline code, subscript, superscript, headings, ordered/unordered/checklist lists, links, blockquotes, horizontal rules, alignment, indent, tables, fixed + inline toolbars, any upload relationship. Editor min-height `500px` in admin. Raw HTML support via an optional `contentHtml` `code` field on Posts.
+Configured in `src/payload.config.ts` with all rich-text features: bold, italic, underline, strikethrough, inline code, subscript, superscript, headings, ordered/unordered/checklist lists, links, blockquotes, horizontal rules, alignment, indent, tables, fixed + inline toolbars, any upload relationship. Editor min-height `500px` in admin. The unused `contentHtml` field was removed; never re-add raw HTML rendering without a strict sanitizer.
 
 ### Appointments collection
 - Field `preferredAt` (date, required) replaced with `petWeight` (text, optional).
@@ -291,6 +305,8 @@ Configured in `src/payload.config.ts` with all rich-text features: bold, italic,
 
 ### Product presentation and variants
 - Product detail pages use live Payload data, all populated product images, CMS alt text, English Lexical descriptions, ingredients, usage, storage, origin, safety information, SKU, reviews, related products, and Product/Offer JSON-LD.
+- Catalog/list/search cards use slim mapped fields + first image URL only; Lexical description is PDP-only (`getStorefrontProductDocuments` / `CMSRichText`).
+- All storefront `next/image` media sources must be root-relative after `normalizeMediaURL` (DB may store `/api/media/file/…`; Payload runtime may absolutize with `serverURL`).
 - Variable product cards show `From` pricing and route customers to explicit option selection. Cart line identity and checkout payloads include stable variant row IDs.
 - The live schema also stores product attributes, variant option combinations, and variant-specific images. Complete option/image presentation and variant-aware cancellation restoration still require final integration coverage.
 
@@ -420,11 +436,16 @@ Work in this order. Do not start Brevo until every preceding phase is stable. A 
 
 - [ ] Audit Supabase Data API grants before changing RLS; do not blanket-enable RLS on Payload tables.
 - [x] Revoke Payload table/function Data API access, enable deny-all RLS policies, and pin `pz_fix_lexical_node` to `search_path = pg_catalog`.
+- [x] Remove Payload localization; keep English storefront + Bangla posts as nonlocalized fields; never recreate dropped `*_locales` tables for “missing relation” 500s caused by stale deploys.
+- [x] Normalize storefront media URLs for `next/image`; allowlist Netlify/Supabase hosts as backup.
+- [x] Netlify-safe storefront: `force-dynamic` on DB-backed shell routes; Payload pool `max: 3`; slim catalog `select` without Lexical bodies.
+- [ ] Confirm homepage/PDP no longer 500/502 under Netlify after slim-catalog deploy; keep shop/images/featured green on `petzone.com.bd`.
 - [ ] Review performance advisors individually; do not remove Payload-generated indexes without query evidence.
 - [ ] Replace the in-memory rate limiter before any multi-instance/serverless production scale-out.
 - [ ] Add authenticated browser checkout, customer account, address, order-detail, admin workflow, CSV round-trip, and preview tests.
 - [ ] Verify 360, 390, 430, 600, 768, 820, 1024, 1366, 1440, and 1920 px in light and dark mode.
 - [ ] Run the complete quality workflow and exactly one production smoke server before every deployment.
+- [ ] Cut over production from Netlify to Hostinger standalone when ready; keep Netlify as preview/testing if useful.
 
 Still deployment-dependent or intentionally deferred:
 
@@ -436,3 +457,4 @@ Still deployment-dependent or intentionally deferred:
 - Full authenticated browser order placement and Payload Admin CSV round-trip require valid local staff/customer credentials and controlled test records.
 - Production responsive/browser verification must cover 360, 390, 430, 600, 768, 820, 1024, 1366, 1440, and 1920 px in light/dark mode.
 - Supabase RLS/search-path and legacy performance advisors require a dedicated grants/policy audit; do not delete Payload-generated indexes or bulk-enable RLS blindly.
+- Netlify homepage/PDP stability under full catalog SSR still needs production verification after the slim-catalog + force-dynamic fixes; shop can return 200 while home/PDP 500 if a page-specific CMS/render path still throws.

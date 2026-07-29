@@ -28,11 +28,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     getStorefrontProductDocuments(slug),
   ])
   if (!product || !documents) notFound()
-  const images = documents.images.flatMap<GalleryImage>((image) => {
+  const images = (Array.isArray(documents.images) ? documents.images : []).flatMap<GalleryImage>((image) => {
     if (typeof image !== 'object' || !image) return []
-    const url = normalizeMediaURL(image.url)
+    const url = normalizeMediaURL(image.url) ?? normalizeMediaURL(image.sizes?.card?.url) ?? normalizeMediaURL(image.thumbnailURL)
     if (!url) return []
-    const thumbnailURL = normalizeMediaURL(image.sizes?.thumbnail?.url)
+    const thumbnailURL = normalizeMediaURL(image.sizes?.thumbnail?.url) ?? normalizeMediaURL(image.thumbnailURL)
     return [{
       id: String(image.id),
       url,
@@ -42,8 +42,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ...(image.height ? { height: image.height } : {}),
     }]
   })
+  const productPets = new Set((product.petTypes?.length ? product.petTypes : [product.category]).map((pet) => pet.toLocaleLowerCase()))
   const related = products
-    .filter((candidate) => candidate.id !== product.id && (candidate.category === product.category || candidate.brand === product.brand))
+    .filter((candidate) => {
+      if (candidate.id === product.id) return false
+      if (candidate.brand === product.brand) return true
+      const candidatePets = candidate.petTypes?.length ? candidate.petTypes : [candidate.category]
+      return candidatePets.some((pet) => productPets.has(pet.toLocaleLowerCase()))
+    })
     .slice(0, 4)
 
   return (

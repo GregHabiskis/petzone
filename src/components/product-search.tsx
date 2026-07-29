@@ -1,10 +1,10 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { formatBDT, type Product } from '@/lib/commerce'
+import { StorefrontImage } from './storefront-image'
 
 type ProductSearchProps = {
   products: Product[]
@@ -32,6 +32,7 @@ export function ProductSearch({ products }: ProductSearchProps) {
       product.name,
       product.brand,
       product.category,
+      ...(product.petTypes ?? []),
     ].some((value) => value.toLocaleLowerCase().includes(needle))).slice(0, MAX_RESULTS)
   }, [debouncedQuery, products])
 
@@ -92,7 +93,7 @@ export function ProductSearch({ products }: ProductSearchProps) {
           key={product.id}
         >
           <Link href={`/product/${product.slug}`} onMouseDown={(event) => event.preventDefault()}>
-            <Image src={product.image} alt="" width={56} height={56} />
+            <StorefrontImage src={product.image} alt="" width={56} height={56} />
             <span><strong>{product.name}</strong><small>{product.brand}</small></span>
             <b>{formatBDT(product.price)}</b>
           </Link>

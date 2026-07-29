@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { addCartItem, cartLineKey, type CartItem, type Product, type ProductVariant } from '@/lib/commerce'
+import { FALLBACK_PRODUCT_IMAGE, storefrontImageSrc } from '@/lib/media-url'
 import { analyticsItem, trackEcommerceEvent } from '@/lib/tracking'
 
 type StoreContextValue = {
@@ -30,6 +31,10 @@ function sanitizeCartItem(value: unknown): CartItem | null {
   if (typeof product.weightGrams !== 'number' || !Number.isFinite(product.weightGrams) || product.weightGrams < 0) return null
   if (typeof product.name !== 'string' || !product.name) return null
   if (typeof product.brand !== 'string' || typeof product.category !== 'string') return null
+  const image = storefrontImageSrc(typeof product.image === 'string' ? product.image : undefined, FALLBACK_PRODUCT_IMAGE)
+  const petTypes = Array.isArray(product.petTypes)
+    ? product.petTypes.filter((pet): pet is string => typeof pet === 'string' && pet.length > 0)
+    : undefined
   const variant = item.variant as Partial<ProductVariant> | undefined
   if (variant) {
     if (typeof variant.id !== 'string' || typeof variant.sku !== 'string' || typeof variant.price !== 'number' || typeof variant.weightGrams !== 'number') return null
@@ -38,7 +43,15 @@ function sanitizeCartItem(value: unknown): CartItem | null {
   if (product.variants?.length && !variant) return null
   const quantity = Number(item.quantity)
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return null
-  return { product: product as Product, ...(variant ? { variant: variant as ProductVariant } : {}), quantity }
+  return {
+    product: {
+      ...(product as Product),
+      image,
+      ...(petTypes?.length ? { petTypes } : {}),
+    },
+    ...(variant ? { variant: variant as ProductVariant } : {}),
+    quantity,
+  }
 }
 
 function readStoredCart(): CartItem[] {

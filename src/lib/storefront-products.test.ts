@@ -43,6 +43,7 @@ describe('mapStorefrontProduct', () => {
       shortDescription: 'Complete adult cat food.',
       brand: 'Pet Brand',
       category: 'Cat',
+      petTypes: ['Cat'],
       price: 850,
       weightGrams: 1000,
       compareAtPrice: 950,
@@ -51,6 +52,33 @@ describe('mapStorefrontProduct', () => {
       badge: 'Sale',
       seo: { title: 'Chicken Dinner SEO', description: 'Shop Chicken Dinner.' },
     })
+  })
+
+  it('keeps every pet type for multi-pet catalog filtering', () => {
+    const product = mapStorefrontProduct({
+      ...document,
+      petTypes: ['Dog', 'Rabbit', 'Cat'],
+    })
+    expect(product.category).toBe('Dog')
+    expect(product.petTypes).toEqual(['Dog', 'Rabbit', 'Cat'])
+  })
+
+  it('prefers card-sized media URLs when present', () => {
+    const product = mapStorefrontProduct({
+      ...document,
+      images: [{
+        id: 8,
+        alt: 'Chicken Dinner bag',
+        url: '/api/media/file/chicken.jpg',
+        thumbnailURL: '/api/media/file/chicken-thumb.jpg',
+        sizes: {
+          card: { url: '/api/media/file/chicken-card.jpg' },
+        },
+        updatedAt: '',
+        createdAt: '',
+      }],
+    })
+    expect(product.image).toBe('/api/media/file/chicken-card.jpg')
   })
 
   it('normalizes absolute Payload media URLs for next/image', () => {
@@ -101,6 +129,7 @@ describe('mapStorefrontProduct', () => {
       inStock: false,
       name: 'Chicken Dinner',
     })
+    expect(product).not.toHaveProperty('petTypes')
     expect(product).not.toHaveProperty('compareAtPrice')
     expect(product).not.toHaveProperty('description')
     expect(product).not.toHaveProperty('shortDescription')

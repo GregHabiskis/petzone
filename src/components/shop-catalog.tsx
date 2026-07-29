@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 import { CustomSelect } from '@/components/custom-select'
 import { Pagination } from '@/components/pagination'
 import { ProductCard } from '@/components/product-card'
-import { filterProducts, formatBDT, normalizeCatalogFilters, type Product } from '@/lib/commerce'
+import { CATALOG_PETS, filterProducts, formatBDT, normalizeCatalogFilters, type Product } from '@/lib/commerce'
 import { safeSearchTerm, trackEcommerceEvent } from '@/lib/tracking'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 40, 60]
@@ -23,7 +23,7 @@ export function ShopCatalog({ products, brands }: { products: Product[]; brands:
     maxPrice: searchParams.get('maxPrice'),
   })
   const filterBrands = ['All', ...brands]
-  const pets = ['All', 'Cat', 'Dog', 'Bird', 'Rabbit', 'Fish']
+  const pets = ['All', ...CATALOG_PETS]
   const visible = filterProducts(products, filters)
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const limit = PAGE_SIZE_OPTIONS.includes(Number(searchParams.get('limit')))

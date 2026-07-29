@@ -25,6 +25,8 @@ export type Product = {
   shortDescription?: string
   brand: string
   category: string
+  /** All applicable pet types from Payload; used for shop `?pet=` filtering. */
+  petTypes?: string[]
   price: number
   weightGrams: number
   compareAtPrice?: number
@@ -36,6 +38,24 @@ export type Product = {
   badge?: string
   /** Optional CMS overrides; blank fields use storefront defaults at render time. */
   seo?: ProductSeo
+}
+
+export const CATALOG_PETS = ['Cat', 'Dog', 'Bird', 'Rabbit', 'Fish'] as const
+
+export function normalizePetFilter(value: string | null | undefined): string {
+  if (!value) return 'All'
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.toLocaleLowerCase() === 'all') return 'All'
+  const match = CATALOG_PETS.find((pet) => pet.toLocaleLowerCase() === trimmed.toLocaleLowerCase())
+  return match ?? 'All'
+}
+
+function productPetKeys(product: Product): string[] {
+  const fromTypes = Array.isArray(product.petTypes)
+    ? product.petTypes.filter((pet): pet is string => typeof pet === 'string' && pet.length > 0)
+    : []
+  if (fromTypes.length) return fromTypes
+  return product.category ? [product.category] : []
 }
 
 export type CartItem = { product: Product; variant?: ProductVariant; quantity: number }
@@ -89,7 +109,6 @@ export function normalizeCatalogFilters(
   const prices = products.map((product) => product.price)
   const priceFloor = prices.length ? Math.min(...prices) : 0
   const priceCeiling = prices.length ? Math.max(...prices) : 0
-  const allowedPets = new Set(['Cat', 'Dog', 'Bird', 'Rabbit', 'Fish'])
   const parsePrice = (value: string | null | undefined, fallback: number) => {
     const parsed = Number(value)
     return value && Number.isFinite(parsed) ? Math.min(priceCeiling, Math.max(priceFloor, parsed)) : fallback
@@ -100,7 +119,7 @@ export function normalizeCatalogFilters(
   return {
     query: values.query?.trim() ?? '',
     brand: values.brand?.trim() && values.brand.trim().length <= 100 ? values.brand.trim() : 'All',
-    pet: values.pet && allowedPets.has(values.pet) ? values.pet : 'All',
+    pet: normalizePetFilter(values.pet),
     minPrice,
     maxPrice,
     priceFloor,
@@ -114,9 +133,9 @@ export function filterProducts(products: Product[], filters: ProductFilters): Pr
   const minPrice = Number.isFinite(filters.minPrice) ? Number(filters.minPrice) : Number.NEGATIVE_INFINITY
   const maxPrice = Number.isFinite(filters.maxPrice) ? Number(filters.maxPrice) : Number.POSITIVE_INFINITY
   return products.filter((product) => {
-    const haystack = `${product.name} ${product.brand} ${product.category}`.toLocaleLowerCase()
-    const category = product.category.toLocaleLowerCase()
-    const petMatches = !pet || category === pet
+    const pets = productPetKeys(product)
+    const haystack = `${product.name} ${product.brand} ${product.category} ${pets.join(' ')}`.toLocaleLowerCase()
+    const petMatches = !pet || pets.some((value) => value.toLocaleLowerCase() === pet)
     return (!query || haystack.includes(query))
       && (filters.brand === 'All' || product.brand === filters.brand)
       && petMatches
@@ -128,7 +147,7 @@ export function filterProducts(products: Product[], filters: ProductFilters): Pr
 export function recommendCartProducts(products: Product[], cart: CartItem[], limit = 4): Product[] {
   if (limit <= 0 || cart.length === 0) return []
   const cartIds = new Set(cart.map(({ product }) => product.id))
-  const categories = new Set(cart.map(({ product }) => product.category))
+  const petKeys = new Set(cart.flatMap(({ product }) => productPetKeys(product).map((pet) => pet.toLocaleLowerCase())))
   const brands = new Set(cart.map(({ product }) => product.brand))
   const seen = new Set<string>()
 
@@ -136,7 +155,7 @@ export function recommendCartProducts(products: Product[], cart: CartItem[], lim
     .map((product, index) => ({
       product,
       index,
-      categoryMatch: categories.has(product.category) ? 1 : 0,
+      categoryMatch: productPetKeys(product).some((pet) => petKeys.has(pet.toLocaleLowerCase())) ? 1 : 0,
       brandMatch: brands.has(product.brand) ? 1 : 0,
     }))
     .filter(({ product }) => {
