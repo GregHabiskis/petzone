@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   initTransaction: vi.fn(async () => true),
   commitTransaction: vi.fn(async () => undefined),
   killTransaction: vi.fn(async () => undefined),
+  acquireAdvisoryLocks: vi.fn(async () => undefined),
 }))
 
 vi.mock('@payload-config', () => ({ default: {} }))
@@ -29,6 +30,7 @@ vi.mock('@/lib/request-security', () => ({
   readBoundedJson: mocks.readBoundedJson,
 }))
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit, rateLimitResponse: vi.fn(() => new Response(null, { status: 429 })) }))
+vi.mock('@/lib/advisory-locks', () => ({ acquireAdvisoryLocks: mocks.acquireAdvisoryLocks }))
 
 import { POST } from './route'
 
@@ -255,7 +257,7 @@ describe('POST /api/store/orders', () => {
       const res = await POST(makeRequest(validBody))
       expect(res.status).toBe(400)
       const body = await res.json()
-      // Out-of-stock is caught by resolvePayloadCart before placeOrder
+      // The authoritative post-lock catalog rebuild rejects the line.
       expect(body.error).toBe('Your cart contains an unavailable product.')
     })
 

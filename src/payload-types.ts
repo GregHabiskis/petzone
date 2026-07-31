@@ -78,6 +78,7 @@ export interface Config {
     posts: Post;
     coupons: Coupon;
     orders: Order;
+    'order-events': OrderEvent;
     appointments: Appointment;
     reviews: Review;
     'payload-kv': PayloadKv;
@@ -97,6 +98,7 @@ export interface Config {
     posts: PostsSelect<false> | PostsSelect<true>;
     coupons: CouponsSelect<false> | CouponsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
+    'order-events': OrderEventsSelect<false> | OrderEventsSelect<true>;
     appointments: AppointmentsSelect<false> | AppointmentsSelect<true>;
     reviews: ReviewsSelect<false> | ReviewsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -910,6 +912,9 @@ export interface Order {
   note?: string | null;
   paymentStatus: 'pending' | 'submitted' | 'verified' | 'failed' | 'refunded';
   status: 'received' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  cancellationReason?: string | null;
+  paymentFailureReason?: string | null;
+  refundReason?: string | null;
   /**
    * Whether product stock has been returned to inventory after cancellation
    */
@@ -918,6 +923,25 @@ export interface Order {
    * When stock was restored after cancellation
    */
   stockRestoredAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-events".
+ */
+export interface OrderEvent {
+  id: number;
+  order: number | Order;
+  eventType: 'status' | 'payment';
+  status?: ('received' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled') | null;
+  paymentStatus?: ('pending' | 'submitted' | 'verified' | 'failed' | 'refunded') | null;
+  actor?: (number | null) | User;
+  source: 'staff' | 'system';
+  reason?: string | null;
+  note?: string | null;
+  visibleToCustomer: boolean;
+  occurredAt: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -1016,6 +1040,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'orders';
         value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'order-events';
+        value: number | OrderEvent;
       } | null)
     | ({
         relationTo: 'appointments';
@@ -1541,8 +1569,29 @@ export interface OrdersSelect<T extends boolean = true> {
   note?: T;
   paymentStatus?: T;
   status?: T;
+  cancellationReason?: T;
+  paymentFailureReason?: T;
+  refundReason?: T;
   stockRestored?: T;
   stockRestoredAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-events_select".
+ */
+export interface OrderEventsSelect<T extends boolean = true> {
+  order?: T;
+  eventType?: T;
+  status?: T;
+  paymentStatus?: T;
+  actor?: T;
+  source?: T;
+  reason?: T;
+  note?: T;
+  visibleToCustomer?: T;
+  occurredAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

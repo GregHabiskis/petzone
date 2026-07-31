@@ -1,5 +1,6 @@
 import type { Access, CollectionConfig } from 'payload'
 import { restoreStockOnCancel } from '@/lib/inventory'
+import { protectOrderMutation } from '@/lib/order-workflow'
 
 const ownDocuments: Access = ({ req: { user } }) => {
   if (!user) return false
@@ -7,14 +8,20 @@ const ownDocuments: Access = ({ req: { user } }) => {
   return { customer: { equals: user.id } }
 }
 
-const staffOnly: Access = ({ req: { user } }) =>
+export const staffOnly: Access = ({ req: { user } }) =>
   Boolean(user?.collection === 'users' && ['admin', 'editor'].includes(String(user.role)))
 
 export const Orders: CollectionConfig = {
   slug: 'orders',
   admin: { useAsTitle: 'orderNumber', defaultColumns: ['orderNumber', 'customer', 'status', 'paymentStatus', 'total'] },
-  access: { create: () => false, read: ownDocuments, update: staffOnly, delete: staffOnly },
-  hooks: { beforeChange: [restoreStockOnCancel] },
+  access: {
+    create: () => false,
+    read: ownDocuments,
+    readVersions: staffOnly,
+    update: () => false,
+    delete: () => false,
+  },
+  hooks: { beforeChange: [protectOrderMutation, restoreStockOnCancel] },
   versions: { drafts: false, maxPerDoc: 50 },
   fields: [
     { name: 'orderNumber', type: 'text', unique: true, index: true, required: true },
@@ -67,8 +74,40 @@ export const Orders: CollectionConfig = {
     { name: 'note', type: 'textarea' },
     { name: 'paymentStatus', type: 'select', options: ['pending', 'submitted', 'verified', 'failed', 'refunded'], defaultValue: 'pending', required: true },
     { name: 'status', type: 'select', options: ['received', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'], defaultValue: 'received', required: true },
+    { name: 'cancellationReason', type: 'textarea', admin: { readOnly: true } },
+    { name: 'paymentFailureReason', type: 'textarea', admin: { readOnly: true } },
+    { name: 'refundReason', type: 'textarea', admin: { readOnly: true } },
     { name: 'stockRestored', type: 'checkbox', defaultValue: false, admin: { readOnly: true, description: 'Whether product stock has been returned to inventory after cancellation' } },
     { name: 'stockRestoredAt', type: 'date', admin: { readOnly: true, description: 'When stock was restored after cancellation' } },
+  ],
+}
+
+const ownOrderEvent: Access = ({ req: { user } }) => {
+  if (!user) return false
+  if (user.collection === 'users' && ['admin', 'editor'].includes(String(user.role))) return true
+  return { 'order.customer': { equals: user.id } }
+}
+
+export const OrderEvents: CollectionConfig = {
+  slug: 'order-events',
+  admin: { useAsTitle: 'eventType', defaultColumns: ['order', 'eventType', 'status', 'paymentStatus', 'occurredAt'] },
+  access: {
+    create: () => false,
+    read: ownOrderEvent,
+    update: () => false,
+    delete: () => false,
+  },
+  fields: [
+    { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
+    { name: 'eventType', type: 'select', options: ['status', 'payment'], required: true },
+    { name: 'status', type: 'select', options: ['received', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] },
+    { name: 'paymentStatus', type: 'select', options: ['pending', 'submitted', 'verified', 'failed', 'refunded'] },
+    { name: 'actor', type: 'relationship', relationTo: 'users', index: true },
+    { name: 'source', type: 'select', options: ['staff', 'system'], defaultValue: 'staff', required: true },
+    { name: 'reason', type: 'textarea' },
+    { name: 'note', type: 'textarea' },
+    { name: 'visibleToCustomer', type: 'checkbox', defaultValue: true, required: true },
+    { name: 'occurredAt', type: 'date', required: true },
   ],
 }
 

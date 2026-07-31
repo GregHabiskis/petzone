@@ -337,3 +337,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background:var(--muted
   .pagination-pages { order:-1; width:100%; justify-content:center; }
   .pagination-size { align-self:center; }
 }
+
+.cms-page-vet-care .cms-hero-grid { grid-template-columns: 1fr; }
+.cms-page-vet-care .cms-hero-media { order: -1; min-height: clamp(360px, 48vw, 640px); }
+.cms-page-vet-care .cms-hero-copy { max-width: 820px; }

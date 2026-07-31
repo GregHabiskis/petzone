@@ -16,6 +16,8 @@ import * as migration_20260726_160558_add_page_hero_and_layout_blocks from './20
 import * as migration_20260727_073200_add_footer_post_category_and_metadata from './20260727_073200_add_footer_post_category_and_metadata';
 import * as migration_20260727_081322_harden_payload_database_access from './20260727_081322_harden_payload_database_access';
 import * as migration_20260727_000000_remove_localization_complete_phase_2 from './20260727_000000_remove_localization_complete_phase_2';
+import * as migration_20260731_130000_protect_last_admin from './20260731_130000_protect_last_admin';
+import * as migration_20260731_140000_add_order_workflow_events from './20260731_140000_add_order_workflow_events';
 
 export const migrations = [
   {
@@ -107,5 +109,15 @@ export const migrations = [
     up: migration_20260727_000000_remove_localization_complete_phase_2.up,
     down: migration_20260727_000000_remove_localization_complete_phase_2.down,
     name: '20260727_000000_remove_localization_complete_phase_2'
+  },
+  {
+    up: migration_20260731_130000_protect_last_admin.up,
+    down: migration_20260731_130000_protect_last_admin.down,
+    name: '20260731_130000_protect_last_admin'
+  },
+  {
+    up: migration_20260731_140000_add_order_workflow_events.up,
+    down: migration_20260731_140000_add_order_workflow_events.down,
+    name: '20260731_140000_add_order_workflow_events'
   },
 ];

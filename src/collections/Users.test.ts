@@ -1,7 +1,13 @@
+import type { Access } from 'payload'
 import { describe, expect, it } from 'vitest'
 import { Customers, Users } from './Users'
 
 const fieldNames = (fields: typeof Users.fields) => fields.map((field) => 'name' in field ? field.name : '')
+
+function accessResult(access: unknown, user: unknown): unknown {
+  if (typeof access !== 'function') return access
+  return access({ req: { user } } as Parameters<Access>[0])
+}
 
 describe('Payload identity collections', () => {
   it('keeps admin users staff-only without customer profile fields', () => {
@@ -21,5 +27,17 @@ describe('Payload identity collections', () => {
     const authOf = (collection: typeof Users) => (typeof collection.auth === 'object' ? collection.auth : {})
     expect(authOf(Customers).tokenExpiration).toBe(60 * 60 * 24 * 7)
     expect(authOf(Users).tokenExpiration).toBeUndefined()
+  })
+
+  it('denies generic customer mutations and lets only admins delete staff users', () => {
+    const customer = { id: 7, collection: 'customers' }
+    const editor = { id: 8, collection: 'users', role: 'editor' }
+    const admin = { id: 9, collection: 'users', role: 'admin' }
+
+    expect(accessResult(Customers.access?.create, customer)).toBe(false)
+    expect(accessResult(Customers.access?.update, customer)).toBe(false)
+    expect(accessResult(Customers.access?.delete, customer)).toBe(false)
+    expect(accessResult(Users.access?.delete, editor)).toBe(false)
+    expect(accessResult(Users.access?.delete, admin)).toBe(true)
   })
 })

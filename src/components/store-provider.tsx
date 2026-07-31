@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { addCartItem, cartLineKey, type CartItem, type Product, type ProductVariant } from '@/lib/commerce'
+import { addCartItem, cartLineKey, type CartItem, type Product, type ProductImage, type ProductVariant } from '@/lib/commerce'
 import { FALLBACK_PRODUCT_IMAGE, storefrontImageSrc } from '@/lib/media-url'
 import { analyticsItem, trackEcommerceEvent } from '@/lib/tracking'
 
@@ -40,6 +40,21 @@ function sanitizeCartItem(value: unknown): CartItem | null {
     if (typeof variant.id !== 'string' || typeof variant.sku !== 'string' || typeof variant.price !== 'number' || typeof variant.weightGrams !== 'number') return null
     if (typeof variant.name !== 'string' || !variant.name) return null
   }
+  const variantOptions = variant?.options
+  if (variantOptions !== undefined && (!variantOptions || typeof variantOptions !== 'object' || Array.isArray(variantOptions) || Object.values(variantOptions).some((value) => typeof value !== 'string'))) return null
+  const rawVariantImage = variant?.image
+  let variantImage: ProductImage | undefined
+  if (rawVariantImage !== undefined) {
+    if (!rawVariantImage || typeof rawVariantImage !== 'object' || typeof rawVariantImage.id !== 'string' || typeof rawVariantImage.url !== 'string' || typeof rawVariantImage.alt !== 'string') return null
+    variantImage = {
+      id: rawVariantImage.id,
+      url: storefrontImageSrc(rawVariantImage.url, FALLBACK_PRODUCT_IMAGE),
+      ...(typeof rawVariantImage.thumbnailURL === 'string' ? { thumbnailURL: storefrontImageSrc(rawVariantImage.thumbnailURL, FALLBACK_PRODUCT_IMAGE) } : {}),
+      alt: rawVariantImage.alt,
+      ...(typeof rawVariantImage.width === 'number' ? { width: rawVariantImage.width } : {}),
+      ...(typeof rawVariantImage.height === 'number' ? { height: rawVariantImage.height } : {}),
+    }
+  }
   if (product.variants?.length && !variant) return null
   const quantity = Number(item.quantity)
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return null
@@ -49,7 +64,7 @@ function sanitizeCartItem(value: unknown): CartItem | null {
       image,
       ...(petTypes?.length ? { petTypes } : {}),
     },
-    ...(variant ? { variant: variant as ProductVariant } : {}),
+    ...(variant ? { variant: { ...variant, ...(variantOptions ? { options: variantOptions } : {}), ...(variantImage ? { image: variantImage } : {}) } as ProductVariant } : {}),
     quantity,
   }
 }

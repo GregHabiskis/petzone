@@ -5,7 +5,7 @@ import { PRODUCT_CSV_HEADERS, parseProductCSV, serializeProductCSVErrors, serial
 const relations = {
   brands: [{ id: 'brand-id', names: ['Acme'] }],
   categories: [{ id: 'category-id', names: ['Food'] }],
-  media: [{ id: 'media-id', names: ['food.jpg'] }],
+  media: [{ id: 'media-id', names: ['food.jpg'] }, { id: 'media-variant', names: ['small.jpg'] }],
 }
 
 const product = {
@@ -23,7 +23,7 @@ const product = {
   categories: ['category-id'],
   petTypes: ['Cat'],
   images: ['media-id'],
-  variants: [{ name: 'Small', sku: 'SKU-1-S', price: 125.5, stock: 4 }],
+  variants: [{ name: 'Small', sku: 'SKU-1-S', price: 125.5, stock: 4, options: { Size: 'Small' }, image: 'media-variant' }],
   details: { ingredients: 'Fish', usage: 'Daily', storage: 'Dry', safetyNote: 'Safe', origin: 'BD', prescriptionRequired: true },
   seo: { title: 'SEO', description: 'Description', canonical: '/food' },
 }
@@ -43,7 +43,7 @@ describe('product CSV export', () => {
     for (const [field, value] of Object.entries(records[0])) {
       if (field.endsWith('_bn')) expect(value).toBe('')
     }
-    expect(JSON.parse(records[0].variants_json)[0]).toMatchObject({ name_en: 'Small', name_bn: '' })
+    expect(JSON.parse(records[0].variants_json)[0]).toMatchObject({ name_en: 'Small', name_bn: '', options: { Size: 'Small' }, image_id: 'media-variant' })
     expect(csv.endsWith('\r\n')).toBe(true)
   })
 })
@@ -69,7 +69,7 @@ describe('product CSV import', () => {
         seo: { title: 'SEO', description: 'Description', canonical: '/food' },
       },
     })
-    expect(result.rows[0].data.variants[0]).toMatchObject({ name: 'Small', sku: 'SKU-1-S' })
+    expect(result.rows[0].data.variants[0]).toMatchObject({ name: 'Small', sku: 'SKU-1-S', options: { Size: 'Small' }, image: 'media-variant' })
     expect(result.rows[0].data.description).toHaveProperty('root')
   })
 
@@ -90,6 +90,12 @@ describe('product CSV import', () => {
     expect(parseProductCSV(valid.replace(',active,', ',published,'), relations).errors[0].message).toContain('status')
     expect(parseProductCSV(valid.replace('brand-id', 'missing-brand'), relations).errors[0].message).toContain('unknown brand')
     expect(parseProductCSV('sku,bad\r\n1,2', relations).errors[0]).toMatchObject({ row: 1, field: 'csv' })
+  })
+
+  it('rejects unknown variant media references', () => {
+    const csv = serializeProductsToCSV([product]).replace('media-variant', 'missing-media')
+    expect(parseProductCSV(csv, relations).errors[0]).toMatchObject({ field: 'variants_json' })
+    expect(parseProductCSV(csv, relations).errors[0].message).toContain('unknown variant 1 image')
   })
 
   it('produces a spreadsheet-safe downloadable error CSV', () => {

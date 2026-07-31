@@ -48,6 +48,8 @@ function rowFor(product: ProductForCSV): unknown[] {
     compare_at_price: variant.compareAtPrice ?? null,
     stock: variant.stock ?? null,
     weight_grams: variant.weightGrams ?? product.weightGrams ?? null,
+    options: variant.options ?? {},
+    image_id: relationID(variant.image),
   })) : []
   return [
     product.sku, product.slug, product.status, product.name, '',
@@ -114,7 +116,18 @@ function relation(value: string, available: ProductCSVRelation[], field: string)
   return matches[0].id
 }
 
-function variantsValue(value: string, parentWeight: number): ProductForCSV[] {
+function variantOptions(value: unknown, index: number): Record<string, string> {
+  if (value == null || value === '') return {}
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Error(`variant ${index + 1} options must be an object`)
+  const options: Record<string, string> = {}
+  for (const [name, option] of Object.entries(value)) {
+    if (!name.trim() || typeof option !== 'string' || !option.trim()) throw new Error(`variant ${index + 1} options must contain non-empty text values`)
+    options[name.trim()] = option.trim()
+  }
+  return options
+}
+
+function variantsValue(value: string, parentWeight: number, media: ProductCSVRelation[]): ProductForCSV[] {
   let variants: unknown
   try { variants = JSON.parse(value || '[]') } catch { throw new Error('variants_json must be valid JSON') }
   if (!Array.isArray(variants)) throw new Error('variants_json must be an array')
@@ -130,7 +143,9 @@ function variantsValue(value: string, parentWeight: number): ProductForCSV[] {
     const stock = numberValue(String(variant.stock ?? ''), { required: true, integer: true, min: 0 }, `variant ${index + 1} stock`)
     const weightGrams = numberValue(String(variant.weight_grams ?? parentWeight), { required: true, integer: true, min: 1 }, `variant ${index + 1} weight_grams`)
     if (compareAtPrice != null && price != null && compareAtPrice < price) throw new Error(`variant ${index + 1} compare_at_price must be at least its price`)
-    return { name, sku, price, compareAtPrice, stock, weightGrams }
+    const imageValue = String(variant.image_id ?? '').trim()
+    const image = imageValue ? relation(imageValue, media, `variant ${index + 1} image`) : null
+    return { name, sku, price, compareAtPrice, stock, weightGrams, options: variantOptions(variant.options, index), image }
   })
 }
 
@@ -155,8 +170,8 @@ function validationField(message: string): string {
   if (message.includes('pet type')) return 'pet_types'
   if (message.includes('brand')) return 'brand'
   if (message.includes('category')) return 'categories'
+  if (message.includes('variant') || message.includes('image_id')) return 'variants_json'
   if (message.includes('media') || message.includes('image_ids')) return 'image_ids'
-  if (message.includes('variant')) return 'variants_json'
   return 'row'
 }
 
@@ -201,7 +216,7 @@ export function parseProductCSV(input: string | Buffer, relations: ProductCSVRel
       const images = split(record.image_ids).map((item) => relation(item, relations.media, 'media'))
       if (!images.length) throw new Error('image_ids requires at least one existing media ID')
       const weightGrams = numberValue(record.weight_grams, { required: true, integer: true, min: 1 }, 'weight_grams') as number
-      const variants = variantsValue(record.variants_json, weightGrams)
+      const variants = variantsValue(record.variants_json, weightGrams, relations.media)
       for (const variant of variants) {
         const normalizedVariantSKU = String(variant.sku).toLocaleLowerCase()
         if (seen.has(normalizedVariantSKU)) throw new Error(`duplicate SKU "${variant.sku}" in CSV`)

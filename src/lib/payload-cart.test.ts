@@ -34,4 +34,19 @@ describe('resolvePayloadCart', () => {
     await expect(resolvePayloadCart({ find } as unknown as Pick<Payload, 'find'>, [{ productId: 'cms-cat-food', quantity: 2 }]))
       .rejects.toThrow('Unavailable product: cms-cat-food')
   })
+
+  it('snapshots selected variant options from Payload', async () => {
+    const find = vi.fn(async () => ({ docs: [{
+      ...activeProduct,
+      variants: [{ id: 'variant-small', name: 'Small', options: { Size: 'Small' }, sku: 'CAT-41-S', price: 850, weightGrams: 1300, stock: 4 }],
+    }] }))
+    const result = await resolvePayloadCart({ find } as unknown as Pick<Payload, 'find'>, [{ productId: 'cms-cat-food', variantId: 'variant-small', quantity: 2 }])
+
+    expect(result[0].orderItem).toMatchObject({
+      variantId: 'variant-small',
+      variantOptions: { Size: 'Small' },
+      sku: 'CAT-41-S',
+      unitPrice: 850,
+    })
+  })
 })

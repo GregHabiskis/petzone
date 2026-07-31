@@ -134,4 +134,38 @@ describe('mapStorefrontProduct', () => {
     expect(product).not.toHaveProperty('description')
     expect(product).not.toHaveProperty('shortDescription')
   })
+
+  it('maps structured variant options and normalized variant media', () => {
+    const product = mapStorefrontProduct({
+      ...document,
+      productType: 'variable',
+      attributes: { Color: ['Black', 'White'], Size: ['Small', 'Large'] },
+      variants: [{
+        id: 'variant-black-small',
+        name: 'Black / Small',
+        options: { Color: 'Black', Size: 'Small' },
+        sku: 'CAT-001-BS',
+        price: 900,
+        weightGrams: 1100,
+        stock: 3,
+        image: {
+          id: 10,
+          alt: 'Black bag',
+          url: 'https://petzone.com.bd/api/media/file/black.jpg?prefix=media',
+          thumbnailURL: 'https://petzone.com.bd/api/media/file/black-thumb.jpg?prefix=media',
+          updatedAt: '',
+          createdAt: '',
+        },
+      }],
+    })
+
+    expect(product.attributes).toEqual({ Color: ['Black', 'White'], Size: ['Small', 'Large'] })
+    expect(product.variants?.[0]).toMatchObject({
+      options: { Color: 'Black', Size: 'Small' },
+      image: {
+        url: '/api/media/file/black.jpg?prefix=media',
+        thumbnailURL: '/api/media/file/black-thumb.jpg?prefix=media',
+      },
+    })
+  })
 })

@@ -1,18 +1,33 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CustomSelect } from './custom-select'
-import { formatBDT, type Product } from '@/lib/commerce'
+import { formatBDT, productOptionGroups, type Product, type ProductVariant } from '@/lib/commerce'
 import { useStore } from './store-provider'
 
-export function ProductPurchaseAction({ product }: { product: Product }) {
+function matchesSelection(variant: ProductVariant, groups: string[], selection: Record<string, string>): boolean {
+  return groups.every((group) => {
+    const selected = selection[group]
+    if (!selected) return false
+    if (!variant.options?.[group] && group === 'Option') return variant.name === selected
+    return variant.options?.[group] === selected
+  })
+}
+
+export function ProductPurchaseAction({ product, onVariantChange }: { product: Product; onVariantChange?: (variant?: ProductVariant) => void }) {
   const { addToCart } = useStore()
-  const [variantID, setVariantID] = useState('')
-  const variant = product.variants?.find((item) => item.id === variantID)
-  const options = product.variants?.map((item) => `${item.name} · ${item.sku}`) ?? []
-  const selectedLabel = variant ? `${variant.name} · ${variant.sku}` : 'Choose an option'
+  const groups = productOptionGroups(product)
+  const groupNames = Object.keys(groups)
+  const [selection, setSelection] = useState<Record<string, string>>({})
+  const variant = product.variants?.find((item) => matchesSelection(item, groupNames, selection))
+  useEffect(() => onVariantChange?.(variant), [onVariantChange, variant])
+
   return <div className="card-actions">
-    {product.variants?.length ? <div className="field"><label htmlFor="product-variant">Option</label><CustomSelect id="product-variant" label="Product option" value={selectedLabel} options={['Choose an option', ...options]} onChange={(label) => setVariantID(product.variants?.find((item) => `${item.name} · ${item.sku}` === label)?.id || '')} />{variant ? <p>{formatBDT(variant.price)} · {variant.inStock ? `${variant.stock} in stock` : 'Out of stock'}</p> : null}</div> : null}
+    {product.variants?.length ? <fieldset className="product-options"><legend>Choose options</legend>{groupNames.map((group, index) => {
+      const placeholder = `Choose ${group}`
+      const id = `product-option-${index}`
+      return <div className="field" key={group}><label htmlFor={id}>{group}</label><CustomSelect id={id} label={`${group} option`} value={selection[group] || placeholder} options={[placeholder, ...groups[group]]} onChange={(value) => setSelection((current) => value === placeholder ? Object.fromEntries(Object.entries(current).filter(([name]) => name !== group)) : { ...current, [group]: value })} /></div>
+    })}{variant ? <p>{formatBDT(variant.price)} · {variant.inStock ? `${variant.stock} in stock` : 'Out of stock'}</p> : <p>Select every option to continue.</p>}</fieldset> : null}
     <button
       type="button"
       className="primary-button"

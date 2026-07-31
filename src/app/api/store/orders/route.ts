@@ -2,9 +2,10 @@ import config from '@payload-config'
 import { commitTransaction, createLocalReq, getPayload, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import { shippingQuote, type PaymentMethod, type ShippingMethod } from '@/lib/commerce'
-import { calculateDiscountedTotals, normalizeCouponCode, validateCouponWithPayload, withAdvisoryLocks } from '@/lib/coupons'
+import { calculateDiscountedTotals, normalizeCouponCode, validateCouponWithPayload } from '@/lib/coupons'
+import { acquireAdvisoryLocks } from '@/lib/advisory-locks'
 import { getCustomerFromHeaders, type CustomerSessionUser } from '@/lib/customer-session'
-import { resolvePayloadCart, type PayloadCartLine } from '@/lib/payload-cart'
+import { resolvePayloadCart } from '@/lib/payload-cart'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { getClientIp, isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 
@@ -23,7 +24,7 @@ const schema = z.object({
   paymentMethod: z.enum(['bkash', 'cash_on_delivery']).default('bkash'),
   bkashNumber: z.string().trim().max(20).optional(),
   bkashTransactionId: z.string().trim().max(64).optional(),
-  idempotencyKey: z.string().uuid().optional(),
+  idempotencyKey: z.string().uuid(),
   termsAccepted: z.literal(true),
   privacyAccepted: z.literal(true),
   note: z.string().trim().max(1000).optional(),
@@ -44,38 +45,65 @@ async function placeOrder(
   payload: Payload,
   user: CustomerSessionUser,
   parsed: z.infer<typeof schema>,
-  pricedCart: PayloadCartLine[],
   couponCode: string | undefined,
 ): Promise<{ order: OrderDoc; created: boolean }> {
-  const orderItems = pricedCart.map((line) => line.orderItem)
-  const subtotal = orderItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
-  const totalWeightGrams = orderItems.reduce((sum, item) => sum + item.unitWeightGrams * item.quantity, 0)
-  const shipping = shippingQuote(totalWeightGrams, parsed.shippingMethod as ShippingMethod)
-  const paymentMethod = parsed.paymentMethod as PaymentMethod
-  const acceptedAt = new Date().toISOString()
-  const orderNumber = `PZ-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
-
   const req = await createLocalReq({ user }, payload)
   const startedTransaction = await initTransaction(req)
+  if (!startedTransaction) throw new Error('Order creation requires a database transaction.')
+
   try {
-    // Idempotent retry: the client regenerates the key only when the cart
-    // changes, so a retried submission returns the original order.
-    if (parsed.idempotencyKey) {
-      const existing = await payload.find({
-        collection: 'orders',
-        where: { and: [{ customer: { equals: user.id } }, { idempotencyKey: { equals: parsed.idempotencyKey } }] },
-        limit: 1,
-        overrideAccess: true,
-        req,
-      })
-      if (existing.totalDocs) {
-        if (startedTransaction) await killTransaction(req as PayloadRequest & { payload: Payload })
-        return { order: existing.docs[0] as unknown as OrderDoc, created: false }
-      }
+    // Identity locks are acquired before catalog reads so a retry can replay
+    // without failing on the stock consumed by the original request.
+    const identityKeys = [
+      `order-key:${user.id}:${parsed.idempotencyKey}`,
+      ...(parsed.bkashTransactionId ? [`bkash-txn:${parsed.bkashTransactionId.toUpperCase()}`] : []),
+    ]
+    await acquireAdvisoryLocks(payload, req, identityKeys)
+
+    const existing = await payload.find({
+      collection: 'orders',
+      where: { and: [{ customer: { equals: user.id } }, { idempotencyKey: { equals: parsed.idempotencyKey } }] },
+      limit: 1,
+      overrideAccess: true,
+      req,
+    })
+    if (existing.totalDocs) {
+      await killTransaction(req as PayloadRequest & { payload: Payload })
+      return { order: existing.docs[0] as unknown as OrderDoc, created: false }
     }
 
-    // Stock is re-read and decremented inside the transaction while the
-    // per-product advisory locks serialize competing orders — no oversell.
+    // Resolve identity without checking stock so product locks can be acquired
+    // before the authoritative price, weight, and stock rebuild.
+    let identityCart
+    try {
+      identityCart = await resolvePayloadCart(payload, parsed.items, { checkStock: false, req })
+    } catch {
+      throw new OrderRejected('Your cart contains an unavailable product.')
+    }
+    const lockKeys = [
+      ...identityCart.map((line) => `product:${line.product.id}`),
+      ...(couponCode ? [`coupon:${couponCode}`] : []),
+    ]
+    await acquireAdvisoryLocks(payload, req, lockKeys)
+
+    // Rebuild everything again after all relevant locks are held. Nothing from
+    // the client cart or the pre-lock identity read is authoritative.
+    let pricedCart
+    try {
+      pricedCart = await resolvePayloadCart(payload, parsed.items, { req })
+    } catch {
+      throw new OrderRejected('Your cart contains an unavailable product.')
+    }
+    const orderItems = pricedCart.map((line) => line.orderItem)
+    const subtotal = orderItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+    const totalWeightGrams = orderItems.reduce((sum, item) => sum + item.unitWeightGrams * item.quantity, 0)
+    const shipping = shippingQuote(totalWeightGrams, parsed.shippingMethod as ShippingMethod)
+    const paymentMethod = parsed.paymentMethod as PaymentMethod
+    const acceptedAt = new Date().toISOString()
+    const orderNumber = `PZ-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
+
+    // Stock is re-read and decremented inside the same transaction while the
+    // per-product advisory locks serialize competing orders.
     for (const line of pricedCart) {
       const fresh = await payload.findByID({ collection: 'products', id: line.product.id, depth: 0, overrideAccess: true, req })
       if (line.orderItem.variantId) {
@@ -108,7 +136,7 @@ async function placeOrder(
       ? await validateCouponWithPayload(payload, couponCode, {
         subtotal,
         items: pricedCart.map((line) => line.couponItem),
-      })
+      }, req)
       : { valid: true as const, discount: 0, discountedSubtotal: subtotal }
     if (!coupon.valid) throw new OrderRejected(coupon.error || 'This coupon cannot be applied.')
     const totals = calculateDiscountedTotals(subtotal, coupon.discount, shipping.rate, paymentMethod)
@@ -143,10 +171,10 @@ async function placeOrder(
       overrideAccess: true,
       req,
     })
-    if (startedTransaction) await commitTransaction(req as PayloadRequest & { payload: Payload })
+    await commitTransaction(req as PayloadRequest & { payload: Payload })
     return { order: order as unknown as OrderDoc, created: true }
   } catch (error) {
-    if (startedTransaction) await killTransaction(req as PayloadRequest & { payload: Payload }).catch(() => undefined)
+    await killTransaction(req as PayloadRequest & { payload: Payload }).catch(() => undefined)
     throw error
   }
 }
@@ -164,26 +192,9 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await readBoundedJson(request))
   if (!parsed.success) return Response.json({ error: 'Please check your checkout details.', issues: parsed.error.flatten().fieldErrors }, { status: 400 })
 
-  let pricedCart
-  try {
-    pricedCart = await resolvePayloadCart(payload, parsed.data.items)
-  } catch {
-    return Response.json({ error: 'Your cart contains an unavailable product.' }, { status: 400 })
-  }
-
   const couponCode = parsed.data.couponCode ? normalizeCouponCode(parsed.data.couponCode) : undefined
-  // Lock every contended resource up front (sorted internally): coupon usage,
-  // per-product stock, the idempotency key, and the bKash transaction ID.
-  const lockKeys = [
-    ...pricedCart.map((line) => `product:${line.product.id}`),
-    ...(couponCode ? [`coupon:${couponCode}`] : []),
-    ...(parsed.data.idempotencyKey ? [`order-key:${user.id}:${parsed.data.idempotencyKey}`] : []),
-    ...(parsed.data.bkashTransactionId ? [`bkash-txn:${parsed.data.bkashTransactionId.toUpperCase()}`] : []),
-  ]
-
   try {
-    const { order, created } = await withAdvisoryLocks(payload, lockKeys, () =>
-      placeOrder(payload, user, parsed.data, pricedCart, couponCode))
+    const { order, created } = await placeOrder(payload, user, parsed.data, couponCode)
     return Response.json({ orderNumber: order.orderNumber, total: order.total }, { status: created ? 201 : 200 })
   } catch (error) {
     if (error instanceof OrderRejected) return Response.json({ error: error.message }, { status: 400 })

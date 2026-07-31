@@ -11,7 +11,13 @@ const publishedRead: Access = ({ req: { user } }) => {
   return { _status: { equals: 'published' } }
 }
 
-const contentAccess = { create: isStaff, read: publishedRead, update: isStaff, delete: isStaff }
+const contentAccess = {
+  create: isStaff,
+  read: publishedRead,
+  readVersions: isStaff,
+  update: isStaff,
+  delete: isStaff,
+}
 
 const seo = {
   name: 'seo',

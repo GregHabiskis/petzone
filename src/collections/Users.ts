@@ -1,10 +1,16 @@
 import type { Access, CollectionConfig, FieldAccess } from 'payload'
 
+const isAdminUser = (user: Parameters<Access>[0]['req']['user']): boolean =>
+  Boolean(user?.collection === 'users' && user.role === 'admin')
+
 export const isStaff = ({ req: { user } }: Parameters<Access>[0]): boolean =>
   Boolean(user?.collection === 'users' && ['admin', 'editor'].includes(String(user.role)))
+
+export const isAdmin = ({ req: { user } }: Parameters<Access>[0]): boolean =>
+  isAdminUser(user)
 // Only admins may grant or change roles — editors must never self-promote.
 const isAdminField: FieldAccess = ({ req: { user } }) =>
-  Boolean(user?.collection === 'users' && user.role === 'admin')
+  isAdminUser(user)
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -18,7 +24,7 @@ export const Users: CollectionConfig = {
     create: isStaff,
     read: ({ req: { user } }) => user?.collection === 'users' && (user.role === 'admin' || { id: { equals: user.id } }),
     update: ({ req: { user } }) => user?.collection === 'users' && (user.role === 'admin' || { id: { equals: user.id } }),
-    delete: isStaff,
+    delete: isAdmin,
   },
   fields: [
     {
@@ -49,8 +55,10 @@ export const Customers: CollectionConfig = {
     admin: () => false,
     create: () => false,
     read: ownCustomer,
-    update: ownCustomer,
-    delete: ownCustomer,
+    // Storefront account mutations must go through /api/store/account/* so
+    // password checks, ownership, rate limits, and cleanup stay centralized.
+    update: () => false,
+    delete: () => false,
   },
   fields: [
     { name: 'firstName', type: 'text', required: true },

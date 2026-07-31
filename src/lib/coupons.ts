@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 import { bKashFee, formatBDT, type PaymentMethod } from './commerce'
 
 export type CouponRule = {
@@ -98,6 +98,7 @@ export async function validateCouponWithPayload(
   payload: Payload,
   code: string,
   input: { items: CouponCartItem[]; subtotal: number; now?: Date },
+  req?: PayloadRequest,
 ): Promise<CouponResult> {
   const normalizedCode = normalizeCouponCode(code)
   const result = await payload.find({
@@ -106,6 +107,7 @@ export async function validateCouponWithPayload(
     depth: 1,
     limit: 1,
     overrideAccess: true,
+    req,
   })
   const document = result.docs[0] as unknown as CouponDocument | undefined
   if (!document) return calculateCoupon(undefined, { ...input, usageCount: 0 })
@@ -115,46 +117,11 @@ export async function validateCouponWithPayload(
     collection: 'orders',
     where: { and: [{ coupon: { equals: document.id } }, { status: { not_equals: 'cancelled' } }] },
     overrideAccess: true,
+    req,
   })
   return calculateCoupon({
     ...document,
     eligibleProductIds: relationKeys(document.eligibleProducts),
     eligibleCategories: relationKeys(document.eligibleCategories),
   }, { ...input, usageCount: usage.totalDocs })
-}
-
-type LockClient = { query: (query: string, values?: unknown[]) => Promise<unknown>; release: () => void }
-
-/**
- * Serializes critical commerce sections with Postgres advisory locks.
- * - Keys are deduped and sorted so concurrent requesters lock in the same
- *   order (no inter-request deadlocks).
- * - pg_advisory_xact_lock auto-releases on commit/rollback, so a crashed
- *   operation can never leak a lock back into the connection pool.
- * - lock_timeout fails waiters fast instead of letting them pile up and
- *   starve the pool.
- */
-export async function withAdvisoryLocks<T>(payload: Payload, keys: string[], operation: () => Promise<T>): Promise<T> {
-  const pool = (payload.db as unknown as { pool: { connect: () => Promise<LockClient> } }).pool
-  const client = await pool.connect()
-  const sortedKeys = [...new Set(keys)].sort()
-  try {
-    await client.query('begin')
-    await client.query(`set local lock_timeout = '10s'`)
-    for (const key of sortedKeys) {
-      await client.query('select pg_advisory_xact_lock(hashtext($1))', [`petzone:${key}`])
-    }
-    const result = await operation()
-    await client.query('commit')
-    return result
-  } catch (error) {
-    await client.query('rollback').catch(() => undefined)
-    throw error
-  } finally {
-    client.release()
-  }
-}
-
-export function withCouponLock<T>(payload: Payload, code: string, operation: () => Promise<T>): Promise<T> {
-  return withAdvisoryLocks(payload, [`coupon:${normalizeCouponCode(code)}`], operation)
 }

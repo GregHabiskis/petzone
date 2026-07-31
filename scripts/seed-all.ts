@@ -245,7 +245,6 @@ const pages: Array<{
     slug: 'vet-care',
     hero: { ...hero('PET ZONE VET CARE CENTER', 'Care starts with listening', 'Learn about the center and send an appointment request for your pet.'), media: vetMedia },
     layout: [
-      { blockType: 'mediaText', eyebrow: 'VISIT THE CENTER', heading: 'A calm place to discuss your pet’s needs', content: lexicalContent('Share your concerns and relevant history with the care team. Appointment requests are reviewed before a schedule is confirmed.'), media: vetMedia, mediaPosition: 'left' },
       { blockType: 'notice', tone: 'warning', content: lexicalContent('If your pet has severe breathing difficulty, uncontrolled bleeding, seizures, collapse, suspected poisoning, or another urgent condition, contact an emergency veterinary service immediately rather than waiting for an online response.') },
       applicationSlot('vetAppointment'),
     ],

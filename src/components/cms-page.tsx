@@ -29,7 +29,7 @@ export async function CMSPage({ slug, eyebrow, applicationSlots = {}, products, 
     : layout
 
   return (
-    <div className="cms-page" lang={lang}>
+    <div className={`cms-page${slug === 'vet-care' ? ' cms-page-vet-care' : ''}`} lang={lang}>
       <PageHero hero={{ ...page?.hero, eyebrow: page?.hero?.eyebrow || eyebrow }} fallbackTitle={page?.title || fallbackTitle || slug} legacyImage={page?.heroImage} />
       {page?.content ? <section className="section shell"><article className="content-copy"><CMSRichText data={page.content} lang={lang} /></article></section> : null}
       <PageLayout blocks={blocks} applicationSlots={applicationSlots} products={products} posts={posts} />

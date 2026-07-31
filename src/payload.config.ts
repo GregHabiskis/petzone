@@ -11,7 +11,7 @@ import { Media } from './collections/Media'
 import { Products } from './collections/Products'
 import { Brands, Categories } from './collections/Taxonomies'
 import { Pages, Posts } from './collections/Content'
-import { Orders, Appointments } from './collections/Commerce'
+import { Orders, OrderEvents, Appointments } from './collections/Commerce'
 import { SiteSettings } from './globals/SiteSettings'
 import { Coupons } from './collections/Coupons'
 import { Reviews } from './collections/Reviews'
@@ -43,7 +43,7 @@ export default buildConfig({
       },
     },
   },
-  collections: [Users, Customers, Media, Brands, Categories, Products, Pages, Posts, Coupons, Orders, Appointments, Reviews],
+  collections: [Users, Customers, Media, Brands, Categories, Products, Pages, Posts, Coupons, Orders, OrderEvents, Appointments, Reviews],
   globals: [SiteSettings],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [

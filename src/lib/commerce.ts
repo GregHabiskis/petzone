@@ -5,6 +5,17 @@ export type ProductSeo = {
   canonical?: string
 }
 
+export type ProductImage = {
+  id: string
+  url: string
+  thumbnailURL?: string
+  alt: string
+  width?: number
+  height?: number
+}
+
+export type ProductOptionGroups = Record<string, string[]>
+
 export type ProductVariant = {
   id: string
   name: string
@@ -14,6 +25,8 @@ export type ProductVariant = {
   stock: number
   inStock: boolean
   compareAtPrice?: number
+  options?: Record<string, string>
+  image?: ProductImage
 }
 
 export type Product = {
@@ -36,6 +49,7 @@ export type Product = {
   featured?: boolean
   featuredOrder?: number
   badge?: string
+  attributes?: ProductOptionGroups
   /** Optional CMS overrides; blank fields use storefront defaults at render time. */
   seo?: ProductSeo
 }
@@ -63,6 +77,25 @@ export type CartItem = { product: Product; variant?: ProductVariant; quantity: n
 export const cartLineKey = (productID: string, variantID?: string) => `${productID}:${variantID || 'base'}`
 export const cartItemPrice = (item: CartItem) => item.variant?.price ?? item.product.price
 export const cartItemWeight = (item: CartItem) => item.variant?.weightGrams ?? item.product.weightGrams
+
+export function productOptionGroups(product: Product): ProductOptionGroups {
+  const groups: ProductOptionGroups = {}
+  for (const [name, values] of Object.entries(product.attributes ?? {})) {
+    const normalized = values.filter((value): value is string => typeof value === 'string' && value.length > 0)
+    if (normalized.length) groups[name] = [...new Set(normalized)]
+  }
+  if (Object.keys(groups).length) return groups
+
+  // Legacy variants without parent attributes still get a deterministic
+  // single-choice selector instead of returning to a flattened SKU dropdown.
+  const names = [...new Set((product.variants ?? []).map((variant) => variant.name).filter(Boolean))]
+  return names.length ? { Option: names } : {}
+}
+
+export function productVariantLabel(variant: ProductVariant): string {
+  const options = Object.entries(variant.options ?? {}).map(([name, value]) => `${name}: ${value}`)
+  return options.length ? options.join(' · ') : `${variant.name} · ${variant.sku}`
+}
 
 export function addCartItem(items: CartItem[], product: Product, variant?: ProductVariant): CartItem[] {
   if (product.variants?.length && !variant) return items

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { Minus, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { cartItemPrice, cartLineKey, cartTotal, formatBDT } from '@/lib/commerce'
+import { cartItemPrice, cartLineKey, cartTotal, formatBDT, productVariantLabel } from '@/lib/commerce'
 import { StorefrontImage } from './storefront-image'
 import { useStore } from './store-provider'
 
@@ -50,8 +50,8 @@ export function CartDrawer() {
       <div className="cart-drawer-heading"><div><p className="eyebrow">YOUR CART</p><h2>Shopping cart</h2></div><button className="icon-button" aria-label="Close shopping cart" onClick={closeCartDrawer}><X /></button></div>
       <div className="cart-drawer-items">
         {cart.length === 0 ? <div className="empty-state"><h3>Your cart is empty.</h3><p>Add an everyday essential to get started.</p></div> : cart.map((item) => { const { product, variant, quantity } = item; const key = cartLineKey(product.id, variant?.id); return <div className="drawer-cart-row" key={key}>
-          <StorefrontImage src={product.image} alt="" width={72} height={72} />
-          <div className="drawer-cart-copy"><strong>{product.name}</strong><span>{variant ? `${variant.name} · ${variant.sku}` : product.brand}</span><b>{formatBDT(cartItemPrice(item) * quantity)}</b></div>
+          <StorefrontImage src={variant?.image?.url || product.image} alt="" width={72} height={72} />
+          <div className="drawer-cart-copy"><strong>{product.name}</strong><span>{variant ? productVariantLabel(variant) : product.brand}</span><b>{formatBDT(cartItemPrice(item) * quantity)}</b></div>
           <div className="drawer-cart-controls">
             <div className="quantity"><button aria-label={`Decrease ${product.name}`} onClick={() => updateQuantity(key, quantity - 1)}><Minus /></button><span>{quantity}</span><button aria-label={`Increase ${product.name}`} onClick={() => updateQuantity(key, quantity + 1)}><Plus /></button></div>
             <button className="drawer-remove" aria-label={`Remove ${product.name}`} onClick={() => updateQuantity(key, 0)}><Trash2 /></button>

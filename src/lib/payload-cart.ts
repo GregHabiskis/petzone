@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 import type { CouponCartItem } from './coupons'
 
 type ProductRelation = string | number | { id: string | number; slug?: string | null; name?: string | null }
@@ -13,7 +13,7 @@ type PayloadCartProduct = {
   stock: number
   status?: 'draft' | 'active' | 'archived' | null
   categories?: ProductRelation[] | null
-  variants?: Array<{ id?: string | null; name?: string | null; sku?: string | null; price?: number | null; weightGrams?: number | null; stock?: number | null }> | null
+  variants?: Array<{ id?: string | null; name?: string | null; options?: unknown; sku?: string | null; price?: number | null; weightGrams?: number | null; stock?: number | null }> | null
 }
 
 export type PayloadCartLine = {
@@ -25,6 +25,7 @@ export type PayloadCartLine = {
     sku: string
     variantId?: string
     variant?: string
+    variantOptions?: Record<string, unknown>
     quantity: number
     unitPrice: number
     unitWeightGrams: number
@@ -42,6 +43,7 @@ function relationKeys(relations: ProductRelation[] | null | undefined): string[]
 export async function resolvePayloadCart(
   payload: Pick<Payload, 'find'>,
   lines: Array<{ productId: string; variantId?: string; quantity: number }>,
+  options: { checkStock?: boolean; req?: PayloadRequest } = {},
 ): Promise<PayloadCartLine[]> {
   const identifiers = [...new Set(lines.map((line) => line.productId.trim()).filter(Boolean))]
   const result = await payload.find({
@@ -56,6 +58,7 @@ export async function resolvePayloadCart(
     limit: Math.max(identifiers.length, 1),
     pagination: false,
     overrideAccess: true,
+    req: options.req,
   })
   const products = result.docs as unknown as PayloadCartProduct[]
   const byIdentifier = new Map<string, PayloadCartProduct>()
@@ -77,12 +80,15 @@ export async function resolvePayloadCart(
     }
     const variants = product.variants ?? []
     const variant = line.variantId ? variants.find((item) => item.id === line.variantId) : undefined
-    if (variants.length && (!variant || !variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null || variant.stock < line.quantity)) throw new Error(`Unavailable product variant: ${line.productId}`)
+    if (variants.length && (!variant || !variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null || (options.checkStock !== false && variant.stock < line.quantity))) throw new Error(`Unavailable product variant: ${line.productId}`)
     if (!variants.length && line.variantId) throw new Error(`Unexpected product variant: ${line.productId}`)
-    if (!variant && product.stock < line.quantity) throw new Error(`Unavailable product: ${line.productId}`)
+    if (!variant && options.checkStock !== false && product.stock < line.quantity) throw new Error(`Unavailable product: ${line.productId}`)
     const sku = variant?.sku ?? product.sku
     const price = variant?.price ?? product.price
     const weightGrams = variant?.weightGrams ?? product.weightGrams
+    const variantOptions = variant?.options && typeof variant.options === 'object' && !Array.isArray(variant.options)
+      ? Object.fromEntries(Object.entries(variant.options).filter((entry): entry is [string, unknown] => typeof entry[0] === 'string'))
+      : undefined
     return {
       product,
       quantity: line.quantity,
@@ -90,7 +96,7 @@ export async function resolvePayloadCart(
         product: product.id,
         productName: product.name,
         sku,
-        ...(variant?.id ? { variantId: variant.id, variant: variant.name || undefined } : {}),
+        ...(variant?.id ? { variantId: variant.id, variant: variant.name || undefined, ...(variantOptions ? { variantOptions } : {}) } : {}),
         quantity: line.quantity,
         unitPrice: price,
         unitWeightGrams: weightGrams,

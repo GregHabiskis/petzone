@@ -3,6 +3,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { restoreStockOnCancel } from './inventory'
 
+const acquireAdvisoryLocks = vi.hoisted(() => vi.fn(async () => undefined))
+vi.mock('./advisory-locks', () => ({ acquireAdvisoryLocks }))
+
 function makeReq(client: { query: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn> }) {
   const findByID = vi.fn()
   const update = vi.fn()
@@ -13,6 +16,7 @@ function makeReq(client: { query: ReturnType<typeof vi.fn>; release: ReturnType<
       findByID,
       update,
     },
+    context: { orderCommand: true },
   } as unknown as Parameters<typeof restoreStockOnCancel>[0]['req']
 }
 
@@ -20,7 +24,7 @@ function makeItem(overrides: Record<string, unknown> = {}) {
   return { product: 10, quantity: 2, unitPrice: 500, unitWeightGrams: 1000, productName: 'Cat Food', ...overrides }
 }
 
-const ctx = { collection: {} as never, context: {} as never }
+const ctx = { collection: {} as never, context: { orderCommand: true } as never }
 
 describe('restoreStockOnCancel', () => {
   beforeEach(() => {
@@ -75,11 +79,7 @@ describe('restoreStockOnCancel', () => {
 
     const result = await restoreStockOnCancel({ ...ctx, data, originalDoc: { id: 1, status: 'received' }, req, operation: 'update' })
 
-    // Lock transaction: BEGIN before locks, COMMIT after stock updates
-    expect(client.query).toHaveBeenCalledWith('begin')
-    expect(client.query).toHaveBeenCalledWith('select pg_advisory_xact_lock(hashtext($1))', ['petzone:product:10'])
-    expect(client.query).toHaveBeenCalledWith('select pg_advisory_xact_lock(hashtext($1))', ['petzone:product:20'])
-    expect(client.query).toHaveBeenCalledWith('commit')
+    expect(acquireAdvisoryLocks).toHaveBeenCalledWith(req.payload, req, ['product:10', 'product:20'])
 
     expect(req.payload.findByID).toHaveBeenCalledWith(expect.objectContaining({ id: 10, collection: 'products' }))
     expect(req.payload.findByID).toHaveBeenCalledWith(expect.objectContaining({ id: 20, collection: 'products' }))
@@ -162,7 +162,7 @@ describe('restoreStockOnCancel', () => {
     await expect(restoreStockOnCancel({ ...ctx, data, originalDoc: { id: 1, status: 'received' }, req, operation: 'update' }))
       .rejects.toThrow('DB error')
 
-    expect(client.release).toHaveBeenCalled()
+    expect(acquireAdvisoryLocks).toHaveBeenCalledWith(req.payload, req, ['product:10'])
   })
 
   it('deduplicates product IDs when same product appears in multiple items', async () => {
@@ -182,10 +182,8 @@ describe('restoreStockOnCancel', () => {
 
     await restoreStockOnCancel({ ...ctx, data, originalDoc: { id: 1, status: 'received' }, req, operation: 'update' })
 
-    const lockCalls = client.query.mock.calls.filter(
-      (call: unknown[]) => String(call[0]).includes('pg_advisory_xact_lock'),
-    )
-    expect(lockCalls.length).toBe(1)
+    expect(acquireAdvisoryLocks).toHaveBeenCalledWith(req.payload, req, ['product:10'])
+    expect(req.payload.update).toHaveBeenCalledWith(expect.objectContaining({ id: 10, data: { stock: 10 } }))
   })
 
   it('does not restore stock twice on repeated cancellation updates', async () => {
@@ -228,5 +226,42 @@ describe('restoreStockOnCancel', () => {
     expect(second).toBe(secondData)
     expect(client.query).not.toHaveBeenCalled()
     expect(req.payload.update).not.toHaveBeenCalled()
+  })
+
+  it('restores variant stock instead of the parent stock', async () => {
+    const client = { query: vi.fn(), release: vi.fn() }
+    const req = makeReq(client)
+    vi.mocked(req.payload.findByID).mockResolvedValue({
+      stock: 99,
+      variants: [{ id: 'variant-red', stock: 4, sku: 'CAT-RED' }],
+    } as never)
+    vi.mocked(req.payload.update).mockResolvedValue({ id: 10 } as never)
+
+    const data = {
+      id: 1,
+      status: 'cancelled',
+      items: [makeItem({ product: 10, variantId: 'variant-red', quantity: 2 })],
+    }
+
+    await restoreStockOnCancel({ ...ctx, data, originalDoc: { id: 1, status: 'processing' }, req, operation: 'update' })
+
+    expect(req.payload.update).toHaveBeenCalledWith(expect.objectContaining({
+      id: 10,
+      data: { stock: 99, variants: [{ id: 'variant-red', stock: 6, sku: 'CAT-RED' }] },
+    }))
+  })
+
+  it('rejects cancellation outside the controlled workflow', async () => {
+    const req = makeReq({ query: vi.fn(), release: vi.fn() })
+    req.context = {}
+    const data = { id: 1, status: 'cancelled', items: [makeItem()] }
+
+    await expect(restoreStockOnCancel({
+      ...ctx,
+      data,
+      originalDoc: { id: 1, status: 'received' },
+      req,
+      operation: 'update',
+    })).rejects.toThrow('controlled order workflow')
   })
 })
