@@ -1,4 +1,6 @@
 import type { MetadataRoute } from 'next'
+import { auditPayloadResult } from '@/lib/egress-audit'
+import { cachePublicReader, PUBLIC_CACHE_TAGS } from '@/lib/public-cache'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,13 +43,19 @@ export function buildSitemap(baseURL: string, documents: SitemapDocuments): Meta
   ]
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+const readSitemapDocuments = cachePublicReader('sitemap-documents', async (): Promise<SitemapDocuments> => {
   const [{ getPayload }, { default: config }] = await Promise.all([import('payload'), import('@payload-config')])
   const payload = await getPayload({ config })
   const [pages, posts, products] = await Promise.all([
-    payload.find({ collection: 'pages', depth: 0, limit: 1000, overrideAccess: false }),
-    payload.find({ collection: 'posts', depth: 0, limit: 1000, overrideAccess: false }),
-    payload.find({ collection: 'products', depth: 0, limit: 1000, overrideAccess: false }),
+    auditPayloadResult({ operation: 'sitemap-pages', collection: 'pages', caller: 'sitemap', depth: 0, limit: 1000 }, () => payload.find({ collection: 'pages', where: { _status: { equals: 'published' } }, depth: 0, limit: 1000, pagination: false, overrideAccess: false, select: { slug: true, updatedAt: true } })),
+    auditPayloadResult({ operation: 'sitemap-posts', collection: 'posts', caller: 'sitemap', depth: 0, limit: 1000 }, () => payload.find({ collection: 'posts', where: { _status: { equals: 'published' } }, depth: 0, limit: 1000, pagination: false, overrideAccess: false, select: { slug: true, updatedAt: true } })),
+    auditPayloadResult({ operation: 'sitemap-products', collection: 'products', caller: 'sitemap', depth: 0, limit: 1000 }, () => payload.find({ collection: 'products', where: { status: { equals: 'active' } }, depth: 0, limit: 1000, pagination: false, overrideAccess: false, select: { slug: true, updatedAt: true } })),
   ])
-  return buildSitemap(process.env.NEXT_PUBLIC_SITE_URL!, { pages: pages.docs, posts: posts.docs, products: products.docs })
+  return { pages: pages.docs, posts: posts.docs, products: products.docs }
+}, {
+  tags: [PUBLIC_CACHE_TAGS.sitemap, PUBLIC_CACHE_TAGS.pages, PUBLIC_CACHE_TAGS.posts, PUBLIC_CACHE_TAGS.catalog],
+})
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return buildSitemap(process.env.NEXT_PUBLIC_SITE_URL!, await readSitemapDocuments())
 }

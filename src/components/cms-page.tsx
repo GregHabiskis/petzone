@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
-import type { Post } from '@/payload-types'
 import type { ApplicationSlot } from '@/blocks/page-blocks'
 import type { Product } from '@/lib/commerce'
+import type { StorefrontPostSummary } from '@/lib/storefront-content'
 import { CMSRichText } from './cms-rich-text'
 import { PageHero, PageLayout } from './page-layout'
 import { getStorefrontPage } from '@/lib/storefront-content'
@@ -11,7 +11,7 @@ type CMSPageProps = {
   eyebrow: string
   applicationSlots?: Partial<Record<ApplicationSlot, React.ReactNode>>
   products?: Product[]
-  posts?: Post[]
+  posts?: StorefrontPostSummary[]
   requiredSlot?: ApplicationSlot
   fallbackTitle?: string
   lang?: string

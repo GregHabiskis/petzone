@@ -7,7 +7,7 @@ import { ProductViewTracker } from '@/components/product-view-tracker'
 import { getCurrentUser } from '@/lib/current-user'
 import { normalizeMediaURL } from '@/lib/media-url'
 import { productPageMetadata } from '@/lib/product-seo'
-import { getStorefrontProductBySlug, getStorefrontProductDocuments, getStorefrontProducts } from '@/lib/storefront-products'
+import { getStorefrontProductBySlug, getStorefrontProductDocuments, getStorefrontRelatedProducts, mapStorefrontProduct } from '@/lib/storefront-products'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,13 +19,23 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const [{ user }, product, products, documents] = await Promise.all([
+  const [{ user }, documents] = await Promise.all([
     getCurrentUser(),
-    getStorefrontProductBySlug(slug),
-    getStorefrontProducts(),
     getStorefrontProductDocuments(slug),
   ])
-  if (!product || !documents) notFound()
+  if (!documents) notFound()
+  const product = mapStorefrontProduct(documents)
+  const brandID = typeof documents.brand === 'object' && documents.brand ? documents.brand.id : documents.brand
+  const categoryIDs = (documents.categories as unknown[] | undefined ?? [])
+    .map((category) => typeof category === 'object' && category ? (category as { id?: string | number }).id : category)
+    .filter((category): category is string | number => category != null)
+  const related = await getStorefrontRelatedProducts(
+    product.slug,
+    brandID,
+    product.brand,
+    product.petTypes ?? [product.category],
+    categoryIDs,
+  )
   const images = (Array.isArray(documents.images) ? documents.images : []).flatMap((image) => {
     if (typeof image !== 'object' || !image) return []
     const url = normalizeMediaURL(image.url) ?? normalizeMediaURL(image.sizes?.card?.url) ?? normalizeMediaURL(image.thumbnailURL)
@@ -40,16 +50,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ...(image.height ? { height: image.height } : {}),
     }]
   })
-  const productPets = new Set((product.petTypes?.length ? product.petTypes : [product.category]).map((pet) => pet.toLocaleLowerCase()))
-  const related = products
-    .filter((candidate) => {
-      if (candidate.id === product.id) return false
-      if (candidate.brand === product.brand) return true
-      const candidatePets = candidate.petTypes?.length ? candidate.petTypes : [candidate.category]
-      return candidatePets.some((pet) => productPets.has(pet.toLocaleLowerCase()))
-    })
-    .slice(0, 4)
-
   return (
     <>
       <ProductViewTracker product={product} />

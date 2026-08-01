@@ -1,4 +1,10 @@
 import type { CollectionConfig } from 'payload'
+import {
+  invalidateBrandPublicCache,
+  invalidateBrandPublicCacheAfterDelete,
+  invalidateCategoryPublicCache,
+  invalidateCategoryPublicCacheAfterDelete,
+} from '@/lib/public-cache-hooks'
 import { isStaff } from './Users'
 
 // Public read (storefront taxonomy), staff-only writes. Never rely on Payload's
@@ -6,6 +12,9 @@ import { isStaff } from './Users'
 const shared = (slug: string): CollectionConfig => ({
   slug,
   access: { create: isStaff, read: () => true, update: isStaff, delete: isStaff },
+  hooks: slug === 'brands'
+    ? { afterChange: [invalidateBrandPublicCache], afterDelete: [invalidateBrandPublicCacheAfterDelete] }
+    : { afterChange: [invalidateCategoryPublicCache], afterDelete: [invalidateCategoryPublicCacheAfterDelete] },
   admin: { useAsTitle: 'name' },
   fields: [
     { name: 'name', type: 'text', required: true },

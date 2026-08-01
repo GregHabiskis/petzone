@@ -5,10 +5,10 @@ import { Minus, Plus } from 'lucide-react'
 import { ProductCard } from '@/components/product-card'
 import { StorefrontImage } from '@/components/storefront-image'
 import { useStore } from '@/components/store-provider'
-import { cartItemPrice, cartLineKey, cartTotal, formatBDT, productVariantLabel, recommendCartProducts } from '@/lib/commerce'
+import { cartItemPrice, cartLineKey, cartTotal, formatBDT, productVariantLabel, recommendCartProducts, type Product } from '@/lib/commerce'
 
-export function CartApplication() {
-  const { cart, products, updateQuantity } = useStore()
+export function CartApplication({ products = [] }: { products?: Product[] }) {
+  const { cart, updateQuantity } = useStore()
   const total = cartTotal(cart)
   const recommendations = recommendCartProducts(products, cart)
 

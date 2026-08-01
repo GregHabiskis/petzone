@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { isStaff } from './Users'
+import { invalidateMediaPublicCache, invalidateMediaPublicCacheAfterDelete } from '@/lib/public-cache-hooks'
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -10,6 +11,10 @@ export const Media: CollectionConfig = {
     read: () => true,
     update: isStaff,
     delete: isStaff,
+  },
+  hooks: {
+    afterChange: [invalidateMediaPublicCache],
+    afterDelete: [invalidateMediaPublicCacheAfterDelete],
   },
   upload: {
     staticDir: 'media',

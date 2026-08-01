@@ -19,6 +19,7 @@
     "payload:generate": "payload generate:types && payload generate:importmap",
     "payload:seed": "tsx --env-file=.env.local scripts/seed-catalog.ts",
     "payload:import-woocommerce": "tsx --env-file=.env.local scripts/import-woocommerce.ts",
+    "audit:egress": "node scripts/audit-egress.mjs",
     "smoke:routes": "node scripts/smoke-routes.mjs"
   },
   "dependencies": {

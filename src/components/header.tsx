@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Menu, Moon, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Product } from '@/lib/commerce'
+import type { StorefrontSearchProduct } from '@/lib/storefront-products'
 import { useStore } from './store-provider'
 import { CartDrawer } from './cart-drawer'
 import { ProductSearch } from './product-search'
@@ -13,7 +13,7 @@ const nav = [
   ['Offer Zone', '/offer-zone'], ['Cat', '/shop?pet=Cat'], ['Dog', '/shop?pet=Dog'], ['Bird', '/shop?pet=Bird'], ['Rabbit', '/shop?pet=Rabbit'], ['Fish', '/shop?pet=Fish'], ['Shop By Brands', '/brands'], ['Vet Care Center', '/vet-care'], ['Blog', '/blog'],
 ]
 
-export function Header({ products = [], announcement, logo }: { products?: Product[]; announcement?: string; logo?: string }) {
+export function Header({ products = [], announcement, logo }: { products?: StorefrontSearchProduct[]; announcement?: string; logo?: string }) {
   const { cart, openCartDrawer } = useStore()
   const [open, setOpen] = useState(false)
   const [isDark, setIsDark] = useState(false)

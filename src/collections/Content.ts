@@ -1,5 +1,11 @@
 import type { Access, CollectionConfig } from 'payload'
 import { validateCanonical } from '@/lib/metadata'
+import {
+  invalidatePagePublicCache,
+  invalidatePagePublicCacheAfterDelete,
+  invalidatePostPublicCache,
+  invalidatePostPublicCacheAfterDelete,
+} from '@/lib/public-cache-hooks'
 import { isStaff } from './Users'
 import { PAGE_LAYOUT_BLOCKS, pageHeroFields, validatePageLayout, type LayoutValue } from '../blocks/page-blocks'
 
@@ -34,6 +40,7 @@ const seo = {
 export const Pages: CollectionConfig = {
   slug: 'pages',
   access: contentAccess,
+  hooks: { afterChange: [invalidatePagePublicCache], afterDelete: [invalidatePagePublicCacheAfterDelete] },
   versions: { drafts: true },
   admin: { useAsTitle: 'title' },
   fields: [
@@ -60,6 +67,7 @@ export const Pages: CollectionConfig = {
 export const Posts: CollectionConfig = {
   slug: 'posts',
   access: contentAccess,
+  hooks: { afterChange: [invalidatePostPublicCache], afterDelete: [invalidatePostPublicCacheAfterDelete] },
   versions: { drafts: true },
   admin: { useAsTitle: 'title', defaultColumns: ['title', 'publishedAt', '_status'] },
   fields: [

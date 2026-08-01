@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { validateCanonical } from '@/lib/metadata'
+import { invalidateProductPublicCache, invalidateProductPublicCacheAfterDelete } from '@/lib/public-cache-hooks'
 import { isStaff } from './Users'
 
 export const Products: CollectionConfig = {
@@ -21,6 +22,10 @@ export const Products: CollectionConfig = {
     },
     update: isStaff,
     delete: isStaff,
+  },
+  hooks: {
+    afterChange: [invalidateProductPublicCache],
+    afterDelete: [invalidateProductPublicCacheAfterDelete],
   },
   fields: [
     { name: 'name', type: 'text', required: true },

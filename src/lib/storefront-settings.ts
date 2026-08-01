@@ -1,7 +1,9 @@
 import { cache } from 'react'
 import type { SiteSetting } from '@/payload-types'
 import { normalizeMediaURL } from './media-url'
+import { cachePublicReader, PUBLIC_CACHE_TAGS } from './public-cache'
 import { normalizeGA4ID, normalizeGTMID, normalizeMetaPixelID } from './tracking'
+import { auditPayloadResult } from './egress-audit'
 
 export type StorefrontSettings = {
   announcement?: string
@@ -36,17 +38,52 @@ export type StorefrontSettings = {
   }
 }
 
-export const getStorefrontSettings = cache(async (): Promise<StorefrontSettings> => {
+const SETTINGS_SELECT = {
+  announcement: true,
+  logo: true,
+  contact: { phone: true, email: true, whatsapp: true },
+  footer: true,
+  footerSettings: {
+    tagline: true,
+    columns: { heading: true, links: { label: true, url: true } },
+    copyright: true,
+  },
+  uiCopy: true,
+  analytics: true,
+  defaultSeo: { title: true, description: true, image: true },
+} as const
+
+const PUBLIC_MEDIA_POPULATE = {
+  media: {
+    url: true,
+    thumbnailURL: true,
+    alt: true,
+    sizes: {
+      thumbnail: { url: true },
+      card: { url: true },
+      hero: { url: true },
+    },
+  },
+} as const
+
+async function readStorefrontSettings(): Promise<StorefrontSettings> {
   const [{ getPayload }, { default: config }] = await Promise.all([
     import('payload'),
     import('@payload-config'),
   ])
   const payload = await getPayload({ config })
-  const settings = await payload.findGlobal({
+  const settings = await auditPayloadResult({
+    operation: 'storefront-settings',
+    collection: 'site-settings',
+    caller: 'getStorefrontSettings',
+    depth: 1,
+  }, () => payload.findGlobal({
     slug: 'site-settings',
     depth: 1,
     overrideAccess: false,
-  }) as SiteSetting & {
+    select: SETTINGS_SELECT,
+    populate: PUBLIC_MEDIA_POPULATE,
+  })) as SiteSetting & {
     footerSettings?: {
       tagline?: string | null
       columns?: Array<{ heading: string; links?: Array<{ label: string; url: string }> | null }> | null
@@ -104,4 +141,10 @@ export const getStorefrontSettings = cache(async (): Promise<StorefrontSettings>
       ...(settings.analytics?.consentText ? { consentText: settings.analytics.consentText } : {}),
     },
   }
+}
+
+const cachedStorefrontSettings = cachePublicReader('site-settings', readStorefrontSettings, {
+  tags: [PUBLIC_CACHE_TAGS.siteSettings],
 })
+
+export const getStorefrontSettings = cache(async (): Promise<StorefrontSettings> => cachedStorefrontSettings())

@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 import { validateFooterURL } from '@/lib/metadata'
+import { invalidateSiteSettingsPublicCache } from '@/lib/public-cache-hooks'
 import { normalizeGA4ID, normalizeGTMID, normalizeMetaPixelID } from '@/lib/tracking'
 
 const trackingField = (
@@ -19,6 +20,7 @@ const trackingField = (
 
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
+  hooks: { afterChange: [invalidateSiteSettingsPublicCache] },
   access: {
     read: () => true,
     update: ({ req: { user } }) => Boolean(

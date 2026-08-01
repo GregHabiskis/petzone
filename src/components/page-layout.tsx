@@ -1,10 +1,10 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Heart, PawPrint, ShieldCheck, Stethoscope, Truck } from 'lucide-react'
-import type { Media, Post } from '@/payload-types'
+import type { Media } from '@/payload-types'
 import type { Product } from '@/lib/commerce'
 import { normalizeMediaURL } from '@/lib/media-url'
-import { getStorefrontPosts } from '@/lib/storefront-content'
+import { getStorefrontPosts, type StorefrontPostSummary } from '@/lib/storefront-content'
 import { getStorefrontProducts } from '@/lib/storefront-products'
 import { APPLICATION_SLOTS, type ApplicationSlot, validateCMSHref } from '@/blocks/page-blocks'
 import { CMSRichText } from './cms-rich-text'
@@ -77,14 +77,14 @@ function selectProducts(block: LayoutBlock, products: Product[]) {
   return products.slice(0, limit)
 }
 
-function selectPosts(block: LayoutBlock, posts: Post[]) {
+function selectPosts(block: LayoutBlock, posts: StorefrontPostSummary[]) {
   const limit = Math.min(12, Math.max(1, Number(block.limit) || 3))
   if (block.source !== 'manual') return posts.slice(0, limit)
   const ids = Array.isArray(block.posts) ? block.posts.map(idOf) : []
   return ids.flatMap((id) => posts.filter((post) => String(post.id) === id)).slice(0, limit)
 }
 
-export async function PageLayout({ blocks = [], applicationSlots = {}, products, posts }: { blocks?: LayoutBlock[] | null; applicationSlots?: SlotRegistry; products?: Product[]; posts?: Post[] }) {
+export async function PageLayout({ blocks = [], applicationSlots = {}, products, posts }: { blocks?: LayoutBlock[] | null; applicationSlots?: SlotRegistry; products?: Product[]; posts?: StorefrontPostSummary[] }) {
   const layout = blocks ?? []
   const needsProducts = layout.some((block) => block.blockType === 'productArchive')
   const needsPosts = layout.some((block) => block.blockType === 'postArchive')

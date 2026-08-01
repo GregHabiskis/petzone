@@ -3,11 +3,12 @@
 import Link from 'next/link'
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { formatBDT, type Product } from '@/lib/commerce'
+import { formatBDT } from '@/lib/commerce'
+import type { StorefrontSearchProduct } from '@/lib/storefront-products'
 import { StorefrontImage } from './storefront-image'
 
 type ProductSearchProps = {
-  products: Product[]
+  products: StorefrontSearchProduct[]
 }
 
 const DEBOUNCE_MS = 200
