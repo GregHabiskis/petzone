@@ -129,6 +129,26 @@ The final T1 route matrix was measured at `2026-08-01T08:11:33.151Z` against one
 
 `Reduction` is the T0-to-T1 reduction in cold serialized application result bytes only. It is not an exact Shared Pooler Egress reduction. The cold query count increased by one on several catalog routes because the root shell now uses a separate lightweight search reader while the affected page still needs its own catalog reader; the result payload is substantially smaller.
 
+## Latest local T2 route matrix
+
+The latest working-tree route matrix was measured at `2026-08-02T08:13:48.749Z` (`2026-08-02 14:13:48` Bangladesh Standard Time). The audit script started one standalone production server at a time on `127.0.0.1:3101`, reset the in-process audit store between passes, and made separate cold and warm requests for each route. The controlled product slug was `royal-canin-regular-fit-32-cat-food`; the controlled post slug was `biral-bishakto-kichu-kheye-felle-ki-korbo`. Every request returned HTTP `200`.
+
+| Route | Cold database operations | Cold serialized bytes | Warm database operations | Warm serialized bytes | Largest cold operation |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `/` | 5 | 203,048 | 0 | 0 | Catalog facets, 159,746 bytes |
+| `/shop` | 5 | 174,377 | 0 | 0 | Catalog facets, 159,746 bytes |
+| `/brands` | 3 | 4,900 | 0 | 0 | Brand directory, 2,149 bytes |
+| `/product/[slug]` | 3 | 16,792 | 0 | 0 | Related products, 7,803 bytes |
+| `/offer-zone` | 4 | 170,905 | 0 | 0 | Catalog facets, 159,746 bytes |
+| `/blog` | 3 | 28,565 | 0 | 0 | Post summaries, 25,455 bytes |
+| `/blog/[slug]` | 2 | 10,978 | 0 | 0 | Post detail, 9,149 bytes |
+| `/about` | 2 | 3,570 | 0 | 0 | Site settings, 1,829 bytes |
+| `/cart` | 2 | 2,722 | 0 | 0 | Site settings, 1,829 bytes |
+| `/checkout` | 2 | 2,746 | 0 | 0 | Site settings, 1,829 bytes |
+| `/api/health` | 0 | 0 | 0 | 0 | None |
+
+This T2 matrix reflects the later bounded catalog-facet, archive-card, search, and cart-recommendation changes in the working tree. It is not an exact PostgreSQL protocol-byte or Shared Pooler Egress measurement, does not reset Supabase statistics, and is not a production traffic sample. The previous T0/T1 matrices remain historical comparison points.
+
 ## Production validation fields
 
 Before claiming Shared Pooler quota reduction, provide two complete comparable 24-hour periods with:

@@ -27,7 +27,7 @@ vi.mock('react', () => ({ cache: mocks.cache }))
 vi.mock('payload', () => ({ getPayload: mocks.getPayload }))
 vi.mock('@payload-config', () => ({ default: {} }))
 
-import { getStorefrontProductBySlug, getStorefrontProductDocuments, getStorefrontProducts, getStorefrontRelatedProducts, getStorefrontBrands, getStorefrontSearchProducts } from './storefront-products'
+import { getStorefrontArchiveProducts, getStorefrontCartRecommendationCandidates, getStorefrontCatalogPage, getStorefrontProductBySlug, getStorefrontProductDocuments, getStorefrontProducts, getStorefrontRelatedProducts, getStorefrontBrands, searchStorefrontProducts } from './storefront-products'
 import { getStorefrontPage, getStorefrontPost, getStorefrontPosts } from './storefront-content'
 import { getStorefrontSettings } from './storefront-settings'
 
@@ -75,13 +75,65 @@ describe('public Payload reader query shapes', () => {
     }))
   })
 
-  it('uses a smaller catalog projection for the global predictive search', async () => {
-    await getStorefrontSearchProducts()
+  it('fetches only the requested server-filtered card page', async () => {
+    mocks.find.mockResolvedValueOnce({
+      docs: [{ id: 7, name: 'Cat food', slug: 'cat-food', brand: { id: 3, name: 'Reflex Plus' }, categories: [], petTypes: ['Cat'], price: 500 }],
+      totalDocs: 1,
+      hasNextPage: false,
+    }).mockResolvedValueOnce({
+      docs: [{ id: 7, name: 'Cat food', slug: 'cat-food', sku: 'CAT-1', price: 500, weightGrams: 100, stock: 3, brand: { id: 3, name: 'Reflex Plus' }, categories: [], petTypes: ['Cat'], images: [], variants: [] }],
+      totalDocs: 1,
+      hasNextPage: false,
+    })
+
+    const result = await getStorefrontCatalogPage({ brand: 'Reflex Plus', page: '1', limit: '10' })
+    const productQueries = mocks.find.mock.calls.map(([query]) => query).filter((query) => query.collection === 'products')
+    expect(result.products).toHaveLength(1)
+    expect(productQueries).toHaveLength(2)
+    expect(productQueries[0]).toMatchObject({ depth: 1, limit: 1000, pagination: false, where: { status: { equals: 'active' } }, populate: { brands: { name: true }, categories: { name: true } } })
+    expect(productQueries[0].select).not.toHaveProperty('images')
+    expect(productQueries[0].select).not.toHaveProperty('variants')
+    expect(productQueries[1]).toMatchObject({ depth: 1, limit: 1, pagination: false, where: { and: [{ status: { equals: 'active' } }, { id: { in: ['7'] } }] } })
+    expect(productQueries[1].select).not.toHaveProperty('description')
+  })
+
+  it('bounds predictive search to five active matching products', async () => {
+    mocks.find.mockResolvedValue({ docs: [], totalDocs: 0, hasNextPage: false })
+    await searchStorefrontProducts('cat')
     const query = findCall('products')
-    expect(query).toMatchObject({ depth: 1, limit: 1000, pagination: false, where: { status: { equals: 'active' } } })
-    expect(query.select).toEqual({ name: true, slug: true, brand: true, categories: true, petTypes: true, price: true, images: true })
+    expect(query).toMatchObject({ depth: 1, limit: 5, pagination: false, where: { and: [{ status: { equals: 'active' } }, { or: expect.any(Array) }] } })
+    expect(query.select).toEqual(expect.objectContaining({ name: true, slug: true, images: true }))
     expect(query.select).not.toHaveProperty('variants')
-    expect(query.select).not.toHaveProperty('description')
+  })
+
+  it('fetches manual archive cards by ID instead of the full catalog', async () => {
+    mocks.find.mockResolvedValue({
+      docs: [{ id: 9, name: 'Archive food', slug: 'archive-food', sku: 'ARCHIVE-1', price: 500, weightGrams: 100, stock: 3, brand: { id: 3, name: 'Brand' }, categories: [], petTypes: ['Cat'], images: [], variants: [] }],
+      totalDocs: 1,
+      hasNextPage: false,
+    })
+    await getStorefrontArchiveProducts([{ source: 'manual', productIDs: ['9'], limit: 1 }])
+    expect(findCall('products')).toMatchObject({ depth: 1, limit: 1, pagination: false, where: { and: [{ status: { equals: 'active' } }, { id: { in: ['9'] } }] } })
+  })
+
+  it('uses bounded context and candidate reads for cart recommendations', async () => {
+    mocks.find.mockResolvedValueOnce({
+      docs: [{ id: 1, slug: 'cart-food', brand: 3, categories: [4], petTypes: ['Cat'] }],
+      totalDocs: 1,
+      hasNextPage: false,
+    }).mockResolvedValueOnce({
+      docs: [{ id: 2, name: 'Recommended food', slug: 'recommended-food', sku: 'REC-1', price: 500, weightGrams: 100, stock: 2, brand: { id: 3, name: 'Brand' }, categories: [], petTypes: ['Cat'], images: [], variants: [] }],
+      totalDocs: 1,
+      hasNextPage: false,
+    })
+
+    const products = await getStorefrontCartRecommendationCandidates(['1'])
+    const queries = mocks.find.mock.calls.map(([query]) => query).filter((query) => query.collection === 'products')
+    expect(products).toHaveLength(1)
+    expect(queries).toHaveLength(2)
+    expect(queries[0]).toMatchObject({ depth: 0, limit: 1, pagination: false, select: { slug: true, brand: true, categories: true, petTypes: true } })
+    expect(queries[1]).toMatchObject({ depth: 1, limit: 24, pagination: false })
+    expect(queries[1].select).not.toHaveProperty('description')
   })
 
   it('uses one bounded direct query for product details and shares it across summary/document readers', async () => {

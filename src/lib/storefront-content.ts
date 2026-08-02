@@ -1,7 +1,7 @@
 import { cache } from 'react'
 import type { Page, Post } from '@/payload-types'
 import { auditPayloadResult } from './egress-audit'
-import { cachePublicReader, pagePublicTags, postPublicTags, PUBLIC_CACHE_TAGS } from './public-cache'
+import { cachePublicReader, pagePublicTags, postPublicTags, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from './public-cache'
 
 export type StorefrontPostSummary = Pick<Post, 'id' | 'title' | 'slug' | 'category' | 'excerpt' | 'featuredImage' | 'publishedAt' | 'updatedAt'>
 
@@ -84,6 +84,7 @@ async function readStorefrontPage(slug: string): Promise<Page | undefined> {
 export const getStorefrontPage = cache(async (slug: string): Promise<Page | undefined> => {
   const cached = cachePublicReader('page-detail', readStorefrontPage, {
     tags: pagePublicTags(slug),
+    revalidate: PUBLIC_CACHE_TTLS.content,
   })
   return cached(slug)
 })
@@ -112,6 +113,7 @@ async function readStorefrontPosts(): Promise<StorefrontPostSummary[]> {
 
 const cachedStorefrontPosts = cachePublicReader('post-list', readStorefrontPosts, {
   tags: [PUBLIC_CACHE_TAGS.posts, PUBLIC_CACHE_TAGS.sitemap],
+  revalidate: PUBLIC_CACHE_TTLS.content,
 })
 
 export const getStorefrontPosts = cache(async (): Promise<StorefrontPostSummary[]> => cachedStorefrontPosts())
@@ -140,6 +142,7 @@ async function readStorefrontPost(slug: string): Promise<Post | undefined> {
 export const getStorefrontPost = cache(async (slug: string): Promise<Post | undefined> => {
   const cached = cachePublicReader('post-detail', readStorefrontPost, {
     tags: postPublicTags(slug),
+    revalidate: PUBLIC_CACHE_TTLS.content,
   })
   return cached(slug)
 })

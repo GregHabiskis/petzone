@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { auditPayloadResult } from '@/lib/egress-audit'
-import { cachePublicReader, PUBLIC_CACHE_TAGS } from '@/lib/public-cache'
+import { cachePublicReader, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from '@/lib/public-cache'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,6 +54,7 @@ const readSitemapDocuments = cachePublicReader('sitemap-documents', async (): Pr
   return { pages: pages.docs, posts: posts.docs, products: products.docs }
 }, {
   tags: [PUBLIC_CACHE_TAGS.sitemap, PUBLIC_CACHE_TAGS.pages, PUBLIC_CACHE_TAGS.posts, PUBLIC_CACHE_TAGS.catalog],
+  revalidate: PUBLIC_CACHE_TTLS.sitemap,
 })
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

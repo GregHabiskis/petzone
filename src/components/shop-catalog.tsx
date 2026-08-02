@@ -7,40 +7,43 @@ import { Pagination } from '@/components/pagination'
 import { ProductCard } from '@/components/product-card'
 import { CATALOG_PETS, filterProducts, formatBDT, normalizeCatalogFilters, type Product } from '@/lib/commerce'
 import { safeSearchTerm, trackEcommerceEvent } from '@/lib/tracking'
+import type { StorefrontCatalogPage } from '@/lib/storefront-products'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 40, 60]
 const DEFAULT_PAGE_SIZE = 20
 
-export function ShopCatalog({ products, brands }: { products: Product[]; brands: string[] }) {
+export function ShopCatalog({ products, brands, catalog }: { products: Product[]; brands: string[]; catalog?: StorefrontCatalogPage }) {
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
-  const filters = normalizeCatalogFilters(products, {
+  const clientFilters = normalizeCatalogFilters(products, {
     query: searchParams.get('q'),
     brand: searchParams.get('brand'),
     pet: searchParams.get('pet'),
     minPrice: searchParams.get('minPrice'),
     maxPrice: searchParams.get('maxPrice'),
   })
+  const filters = catalog?.filters ?? clientFilters
   const filterBrands = ['All', ...brands]
   const pets = ['All', ...CATALOG_PETS]
-  const visible = filterProducts(products, filters)
-  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  const visible = catalog ? catalog.products : filterProducts(products, filters)
+  const visibleCount = catalog?.totalDocs ?? visible.length
+  const page = catalog?.currentPage ?? Math.max(1, Number(searchParams.get('page')) || 1)
   const limit = PAGE_SIZE_OPTIONS.includes(Number(searchParams.get('limit')))
     ? Number(searchParams.get('limit'))
-    : DEFAULT_PAGE_SIZE
-  const totalPages = Math.max(1, Math.ceil(visible.length / limit))
-  const currentPage = Math.min(page, totalPages)
+    : catalog?.pageSize ?? DEFAULT_PAGE_SIZE
+  const totalPages = catalog?.totalPages ?? Math.max(1, Math.ceil(visible.length / limit))
+  const currentPage = catalog?.currentPage ?? Math.min(page, totalPages)
   const start = (currentPage - 1) * limit
-  const paged = visible.slice(start, start + limit)
+  const paged = catalog ? visible : visible.slice(start, start + limit)
   const trackedSearch = useRef('')
 
   useEffect(() => {
     const searchTerm = safeSearchTerm(filters.query)
     if (!searchTerm || trackedSearch.current === searchTerm) return
     trackedSearch.current = searchTerm
-    trackEcommerceEvent({ name: 'search', search_term: searchTerm, result_count: visible.length })
-  }, [filters.query, visible.length])
+    trackEcommerceEvent({ name: 'search', search_term: searchTerm, result_count: visibleCount })
+  }, [filters.query, visibleCount])
 
   function updateFilter(name: string, value: string, defaultValue = '') {
     const next = new URLSearchParams(searchParams.toString())
@@ -94,7 +97,7 @@ export function ShopCatalog({ products, brands }: { products: Product[]; brands:
               <input id="maximum-price" type="range" min={filters.priceFloor} max={filters.priceCeiling} value={filters.maxPrice} onChange={(event) => updateFilter('maxPrice', String(Math.max(Number(event.target.value), filters.minPrice)), String(filters.priceCeiling))} />
             </fieldset>
             <button className="clear-filters" type="button" onClick={() => router.replace(pathname, { scroll: false })}>Clear filters</button>
-            <p aria-live="polite">{visible.length} results</p>
+            <p aria-live="polite">{visibleCount} results</p>
           </aside>
           <div>
             {paged.length > 0 ? (

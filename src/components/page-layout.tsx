@@ -5,7 +5,7 @@ import type { Media } from '@/payload-types'
 import type { Product } from '@/lib/commerce'
 import { normalizeMediaURL } from '@/lib/media-url'
 import { getStorefrontPosts, type StorefrontPostSummary } from '@/lib/storefront-content'
-import { getStorefrontProducts } from '@/lib/storefront-products'
+import { getStorefrontArchiveProducts, type StorefrontProductArchiveRequest } from '@/lib/storefront-products'
 import { APPLICATION_SLOTS, type ApplicationSlot, validateCMSHref } from '@/blocks/page-blocks'
 import { CMSRichText } from './cms-rich-text'
 import { ProductCard } from './product-card'
@@ -84,12 +84,23 @@ function selectPosts(block: LayoutBlock, posts: StorefrontPostSummary[]) {
   return ids.flatMap((id) => posts.filter((post) => String(post.id) === id)).slice(0, limit)
 }
 
+function archiveRequests(blocks: LayoutBlock[]): StorefrontProductArchiveRequest[] {
+  return blocks
+    .filter((block) => block.blockType === 'productArchive')
+    .map((block) => ({
+      source: block.source === 'offers' || block.source === 'latest' || block.source === 'manual' ? block.source : 'featured',
+      productIDs: block.source === 'manual' && Array.isArray(block.products) ? block.products.map(idOf) : undefined,
+      limit: Math.min(12, Math.max(1, Number(block.limit) || 4)),
+    }))
+}
+
 export async function PageLayout({ blocks = [], applicationSlots = {}, products, posts }: { blocks?: LayoutBlock[] | null; applicationSlots?: SlotRegistry; products?: Product[]; posts?: StorefrontPostSummary[] }) {
   const layout = blocks ?? []
   const needsProducts = layout.some((block) => block.blockType === 'productArchive')
   const needsPosts = layout.some((block) => block.blockType === 'postArchive')
+  const requests = archiveRequests(layout)
   const [availableProducts, availablePosts] = await Promise.all([
-    products ?? (needsProducts ? getStorefrontProducts() : Promise.resolve([])),
+    products ?? (needsProducts ? getStorefrontArchiveProducts(requests) : Promise.resolve([])),
     posts ?? (needsPosts ? getStorefrontPosts() : Promise.resolve([])),
   ])
 

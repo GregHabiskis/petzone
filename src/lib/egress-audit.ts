@@ -4,6 +4,7 @@ export type EgressAuditMeta = {
   operation: string
   collection: string
   caller: string
+  route?: string
   depth?: number
   limit?: number
   cacheStatus?: EgressAuditCacheStatus
@@ -97,7 +98,7 @@ export function getEgressAuditSnapshot(): EgressAuditSnapshot {
       largestResult = event
     }
 
-    const key = [event.operation, event.collection, event.caller, event.depth ?? '', event.limit ?? ''].join('|')
+    const key = [event.operation, event.collection, event.caller, event.route ?? '', event.depth ?? '', event.limit ?? ''].join('|')
     const existing = operations.get(key)
     if (existing) {
       existing.calls += 1

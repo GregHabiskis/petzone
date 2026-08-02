@@ -64,7 +64,7 @@ export function normalizePetFilter(value: string | null | undefined): string {
   return match ?? 'All'
 }
 
-function productPetKeys(product: Product): string[] {
+function productPetKeys(product: CatalogFilterProduct): string[] {
   const fromTypes = Array.isArray(product.petTypes)
     ? product.petTypes.filter((pet): pet is string => typeof pet === 'string' && pet.length > 0)
     : []
@@ -134,9 +134,10 @@ export function checkoutTotal(subtotal: number, shipping: number, payment: Payme
 }
 
 export type ProductFilters = { query: string; brand: string; pet?: string; minPrice?: number; maxPrice?: number }
+export type CatalogFilterProduct = Pick<Product, 'name' | 'brand' | 'category' | 'petTypes' | 'price'>
 
 export function normalizeCatalogFilters(
-  products: Product[],
+  products: CatalogFilterProduct[],
   values: { query?: string | null; brand?: string | null; pet?: string | null; minPrice?: string | null; maxPrice?: string | null },
 ) {
   const prices = products.map((product) => product.price)
@@ -160,7 +161,7 @@ export function normalizeCatalogFilters(
   }
 }
 
-export function filterProducts(products: Product[], filters: ProductFilters): Product[] {
+export function filterProducts<T extends CatalogFilterProduct>(products: T[], filters: ProductFilters): T[] {
   const query = filters.query.trim().toLocaleLowerCase()
   const pet = filters.pet && filters.pet !== 'All' ? filters.pet.toLocaleLowerCase() : ''
   const minPrice = Number.isFinite(filters.minPrice) ? Number(filters.minPrice) : Number.NEGATIVE_INFINITY

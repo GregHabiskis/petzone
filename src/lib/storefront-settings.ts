@@ -1,7 +1,7 @@
 import { cache } from 'react'
 import type { SiteSetting } from '@/payload-types'
 import { normalizeMediaURL } from './media-url'
-import { cachePublicReader, PUBLIC_CACHE_TAGS } from './public-cache'
+import { cachePublicReader, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from './public-cache'
 import { normalizeGA4ID, normalizeGTMID, normalizeMetaPixelID } from './tracking'
 import { auditPayloadResult } from './egress-audit'
 
@@ -145,6 +145,7 @@ async function readStorefrontSettings(): Promise<StorefrontSettings> {
 
 const cachedStorefrontSettings = cachePublicReader('site-settings', readStorefrontSettings, {
   tags: [PUBLIC_CACHE_TAGS.siteSettings],
+  revalidate: PUBLIC_CACHE_TTLS.siteSettings,
 })
 
 export const getStorefrontSettings = cache(async (): Promise<StorefrontSettings> => cachedStorefrontSettings())

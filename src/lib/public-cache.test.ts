@@ -17,6 +17,8 @@ import {
   pagePublicTags,
   postPublicTags,
   productPublicTags,
+  PUBLIC_CACHE_NAMESPACE,
+  PUBLIC_CACHE_TTLS,
 } from './public-cache'
 import {
   invalidateBrandPublicCache,
@@ -27,13 +29,17 @@ import {
   invalidatePostPublicCache,
   invalidateProductPublicCache,
 } from './public-cache-hooks'
-
 afterEach(() => {
   mocks.revalidateTag.mockReset()
   vi.restoreAllMocks()
 })
 
 describe('public cache tags', () => {
+  it('uses a versioned namespace with conservative public TTL classes', () => {
+    expect(PUBLIC_CACHE_NAMESPACE).toBe('petzone-public-v2')
+    expect(PUBLIC_CACHE_TTLS).toEqual({ catalog: 300, productDetails: 300, taxonomy: 900, content: 900, siteSettings: 600, sitemap: 1800 })
+  })
+
   it('includes collection and individual product tags', () => {
     expect(productPublicTags('new-slug')).toEqual(expect.arrayContaining(['public:catalog', 'public:product-details', 'public:product:new-slug', 'public:sitemap']))
   })

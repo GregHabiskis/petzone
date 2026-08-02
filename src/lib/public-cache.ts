@@ -6,6 +6,16 @@ import { revalidateTag, unstable_cache } from 'next/cache'
  * Cached callbacks must remain independent of cookies, headers, and users.
  */
 export const PUBLIC_CACHE_REVALIDATE_SECONDS = 300
+export const PUBLIC_CACHE_NAMESPACE = 'petzone-public-v2'
+
+export const PUBLIC_CACHE_TTLS = {
+  catalog: 300,
+  productDetails: 300,
+  taxonomy: 900,
+  content: 900,
+  siteSettings: 600,
+  sitemap: 1800,
+} as const
 
 export const PUBLIC_CACHE_TAGS = {
   catalog: 'public:catalog',
@@ -30,7 +40,7 @@ export function cachePublicReader<TArgs extends unknown[], TResult>(
   // real cross-request cache is verified through separate HTTP requests.
   if (process.env.NODE_ENV === 'test') return reader
 
-  const cached = unstable_cache(reader, ['petzone-public-v1', key], {
+  const cached = unstable_cache(reader, [PUBLIC_CACHE_NAMESPACE, key], {
     revalidate: options.revalidate ?? PUBLIC_CACHE_REVALIDATE_SECONDS,
     tags: [...new Set(options.tags)],
   })

@@ -8,7 +8,7 @@ import type { StorefrontSearchProduct } from '@/lib/storefront-products'
 import { StorefrontImage } from './storefront-image'
 
 type ProductSearchProps = {
-  products: StorefrontSearchProduct[]
+  products?: StorefrontSearchProduct[]
 }
 
 const DEBOUNCE_MS = 200
@@ -17,6 +17,8 @@ const MAX_RESULTS = 5
 export function ProductSearch({ products }: ProductSearchProps) {
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [remoteResults, setRemoteResults] = useState<StorefrontSearchProduct[]>([])
+  const [remoteQuery, setRemoteQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -26,8 +28,27 @@ export function ProductSearch({ products }: ProductSearchProps) {
     return () => window.clearTimeout(timer)
   }, [query])
 
+  useEffect(() => {
+    if (products || debouncedQuery.length < 2) return
+
+    const controller = new AbortController()
+    fetch(`/api/store/search?q=${encodeURIComponent(debouncedQuery)}`, {
+      credentials: 'omit',
+      signal: controller.signal,
+    })
+      .then(async (response) => response.ok ? response.json() as Promise<{ products?: StorefrontSearchProduct[] }> : { products: [] })
+      .then((result) => {
+        if (controller.signal.aborted) return
+        setRemoteResults(Array.isArray(result.products) ? result.products : [])
+        setRemoteQuery(debouncedQuery)
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [debouncedQuery, products])
+
   const results = useMemo(() => {
     if (debouncedQuery.length < 2) return []
+    if (!products) return remoteQuery === debouncedQuery ? remoteResults : []
     const needle = debouncedQuery.toLocaleLowerCase()
     return products.filter((product) => [
       product.name,
@@ -35,7 +56,7 @@ export function ProductSearch({ products }: ProductSearchProps) {
       product.category,
       ...(product.petTypes ?? []),
     ].some((value) => value.toLocaleLowerCase().includes(needle))).slice(0, MAX_RESULTS)
-  }, [debouncedQuery, products])
+  }, [debouncedQuery, products, remoteQuery, remoteResults])
 
   const showPanel = focused && !dismissed && debouncedQuery.length >= 2
   const activeProduct = activeIndex >= 0 ? results[activeIndex] : undefined

@@ -1,6 +1,5 @@
 import { CMSPage } from '@/components/cms-page'
 import { pageMetadata } from '@/lib/metadata'
-import { getStorefrontProducts } from '@/lib/storefront-products'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,6 +8,5 @@ export function generateMetadata() {
 }
 
 export default async function OfferPage() {
-  const products = await getStorefrontProducts()
-  return <CMSPage slug="offer-zone" eyebrow="OFFER ZONE" fallbackTitle="Offer Zone" products={products} />
+  return <CMSPage slug="offer-zone" eyebrow="OFFER ZONE" fallbackTitle="Offer Zone" />
 }

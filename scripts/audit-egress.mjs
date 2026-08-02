@@ -19,6 +19,7 @@ const routes = [
   ['/offer-zone', '/offer-zone'],
   ['/blog', '/blog'],
   ['/blog/[slug]', `/blog/${postSlug}`],
+  ['/about', '/about'],
   ['/cart', '/cart'],
   ['/checkout', '/checkout'],
   ['/api/health', '/api/health'],
@@ -113,7 +114,7 @@ async function requestRoute(path) {
 }
 
 function operationKey(operation) {
-  return [operation.operation, operation.collection, operation.caller, operation.depth ?? '', operation.limit ?? ''].join('|')
+  return [operation.operation, operation.collection, operation.caller, operation.route ?? '', operation.depth ?? '', operation.limit ?? ''].join('|')
 }
 
 function summarize(snapshot, status) {
@@ -128,12 +129,14 @@ function summarize(snapshot, status) {
       ? {
           operation: snapshot.largestResult.operation,
           collection: snapshot.largestResult.collection,
-          caller: snapshot.largestResult.caller,
-          bytes: snapshot.largestResult.serializedApplicationResultBytes,
+      caller: snapshot.largestResult.caller,
+      route: snapshot.largestResult.route,
+      bytes: snapshot.largestResult.serializedApplicationResultBytes,
         }
       : null,
     operations: snapshot.operations.map((operation) => ({
       key: operationKey(operation),
+      route: operation.route,
       calls: operation.calls,
       documents: operation.totalDocuments,
       serializedApplicationResultBytes: operation.totalSerializedApplicationResultBytes,
