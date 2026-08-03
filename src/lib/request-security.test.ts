@@ -23,8 +23,8 @@ describe('isSameSiteRequest', () => {
       expect(isSameSiteRequest(req('http://127.0.0.1:3000', '127.0.0.1:3000'))).toBe(true)
     })
 
-    it('allows Netlify deploy preview domain', () => {
-      expect(isSameSiteRequest(req('https://deploy-preview-42--petzone.netlify.app', 'deploy-preview-42--petzone.netlify.app'))).toBe(true)
+    it('allows matching preview subdomain origin and host', () => {
+      expect(isSameSiteRequest(req('https://preview.example.com', 'preview.example.com'))).toBe(true)
     })
 
     it('rejects mismatched origin (cross-site attack)', () => {

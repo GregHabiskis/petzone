@@ -10,7 +10,7 @@ describe('normalizeMediaURL', () => {
 
   it('strips absolute app hosts down to pathname + search for Payload media', () => {
     expect(
-      normalizeMediaURL('https://petzonekhulna.netlify.app/api/media/file/cat.jpg?prefix=media'),
+      normalizeMediaURL('https://petzone.com.bd/api/media/file/cat.jpg?prefix=media'),
     ).toBe('/api/media/file/cat.jpg?prefix=media')
     expect(
       normalizeMediaURL('http://localhost:3000/api/media/file/cat.jpg?prefix=media'),

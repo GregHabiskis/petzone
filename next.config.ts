@@ -12,9 +12,8 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
-  // Netlify's OpenNext adapter does not support output:'standalone'.
-  // Hostinger (production) needs it. NETLIFY=true is injected by the build environment.
-  output: process.env.NETLIFY === 'true' ? undefined : 'standalone',
+  // Hostinger runs the standalone build output.
+  output: 'standalone',
   images: {
     formats: ['image/avif', 'image/webp'],
     // Payload S3 media URLs are same-origin `/api/media/file/…?prefix=media`.
@@ -26,8 +25,6 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: 'petzone.com.bd' },
       { protocol: 'https', hostname: 'www.petzone.com.bd' },
-      { protocol: 'https', hostname: 'petzonekhulna.netlify.app' },
-      { protocol: 'https', hostname: '*.netlify.app' },
       { protocol: 'https', hostname: '*.supabase.co' },
       { protocol: 'http', hostname: 'localhost' },
       { protocol: 'http', hostname: '127.0.0.1' },

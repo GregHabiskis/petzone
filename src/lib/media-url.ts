@@ -1,6 +1,6 @@
 /**
  * Payload may return absolute media URLs built from serverURL
- * (e.g. https://petzonekhulna.netlify.app/api/media/file/x.jpg?prefix=media).
+ * (e.g. https://petzone.com.bd/api/media/file/x.jpg?prefix=media).
  * next/image rejects unconfigured remote hosts; same-origin relative paths work.
  */
 export const FALLBACK_PRODUCT_IMAGE = '/media/petzone-logo.png'

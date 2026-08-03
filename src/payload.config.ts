@@ -61,8 +61,8 @@ export default buildConfig({
   secret: process.env.PAYLOAD_SECRET,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
-    // Keep the pool tiny for Netlify builds/serverless — Supabase session pooler
-    // caps clients (EMAXCONNSESSION at pool_size: 15) and static generation used to open many.
+    // Keep the pool tiny for the shared Supabase session pooler — it caps
+    // clients (EMAXCONNSESSION at pool_size: 15) under concurrent SSR.
     pool: {
       connectionString: process.env.DATABASE_URI,
       max: 3,

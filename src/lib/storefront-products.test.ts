@@ -87,7 +87,7 @@ describe('mapStorefrontProduct', () => {
       images: [{
         id: 8,
         alt: 'Chicken Dinner bag',
-        url: 'https://petzonekhulna.netlify.app/api/media/file/chicken.jpg?prefix=media',
+        url: 'https://petzone.com.bd/api/media/file/chicken.jpg?prefix=media',
         updatedAt: '',
         createdAt: '',
       }],

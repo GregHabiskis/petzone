@@ -6,7 +6,7 @@ import { auditPayloadResult } from './egress-audit'
 import { FALLBACK_PRODUCT_IMAGE, normalizeMediaURL } from './media-url'
 import { cachePublicReader, productPublicTags, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from './public-cache'
 
-/** Catalog cards/search never need Lexical bodies — keep the Netlify payload small. */
+/** Catalog cards/search never need Lexical bodies — keep server-rendered page payloads small. */
 const CATALOG_SELECT = {
   name: true,
   slug: true,
