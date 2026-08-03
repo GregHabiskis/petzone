@@ -5,6 +5,7 @@ import { getPayloadClient } from './payload-client'
 import { cachePublicReader, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from './public-cache'
 import { normalizeGA4ID, normalizeGTMID, normalizeMetaPixelID } from './tracking'
 import { auditPayloadResult } from './egress-audit'
+import { logPayloadDiagnostic } from './payload-diagnostics'
 
 export type StorefrontSettings = {
   announcement?: string
@@ -39,6 +40,14 @@ export type StorefrontSettings = {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined
+}
+
 const SETTINGS_SELECT = {
   announcement: true,
   logo: true,
@@ -55,7 +64,7 @@ const SETTINGS_SELECT = {
 } as const
 async function readStorefrontSettings(): Promise<StorefrontSettings> {
   const payload = await getPayloadClient('getStorefrontSettings')
-  const settings = await auditPayloadResult({
+  const rawSettings = await auditPayloadResult({
     operation: 'storefront-settings',
     collection: 'site-settings',
     caller: 'getStorefrontSettings',
@@ -65,7 +74,13 @@ async function readStorefrontSettings(): Promise<StorefrontSettings> {
     depth: 1,
     overrideAccess: false,
     select: SETTINGS_SELECT,
-  })) as SiteSetting & {
+  })) as unknown
+  if (!isRecord(rawSettings)) {
+    logPayloadDiagnostic({ event: 'payload-content-invalid', operation: 'getStorefrontSettings', collection: 'site-settings' }, new Error('Expected a site settings document'))
+    return { contact: {}, uiCopy: {}, analytics: {} }
+  }
+
+  const settings = rawSettings as unknown as SiteSetting & {
     footerSettings?: {
       tagline?: string | null
       columns?: Array<{ heading: string; links?: Array<{ label: string; url: string }> | null }> | null
@@ -79,48 +94,60 @@ async function readStorefrontSettings(): Promise<StorefrontSettings> {
     }
   }
 
-  const logo = settings.logo && typeof settings.logo === 'object' ? normalizeMediaURL(settings.logo.url) : undefined
-  const defaultSeoImage = settings.defaultSeo?.image && typeof settings.defaultSeo.image === 'object'
-    ? normalizeMediaURL(settings.defaultSeo.image.url)
+  const logo = settings.logo && typeof settings.logo === 'object'
+    ? normalizeMediaURL(typeof settings.logo.url === 'string' ? settings.logo.url : undefined)
     : undefined
+  const defaultSeoImage = settings.defaultSeo?.image && typeof settings.defaultSeo.image === 'object'
+    ? normalizeMediaURL(typeof settings.defaultSeo.image.url === 'string' ? settings.defaultSeo.image.url : undefined)
+    : undefined
+  const contact = isRecord(settings.contact) ? settings.contact : {}
+  const footerSettings = isRecord(settings.footerSettings) ? settings.footerSettings : undefined
+  const columns = Array.isArray(footerSettings?.columns)
+    ? footerSettings.columns.flatMap((column) => {
+        if (!isRecord(column) || typeof column.heading !== 'string') return []
+        const links = Array.isArray(column.links)
+          ? column.links.flatMap((link) => isRecord(link) && typeof link.label === 'string' && typeof link.url === 'string' ? [{ label: link.label, url: link.url }] : [])
+          : []
+        return [{ heading: column.heading, links }]
+      })
+    : []
+  const analytics = isRecord(settings.analytics) ? settings.analytics : {}
+  const uiCopy = isRecord(settings.uiCopy) ? settings.uiCopy : {}
 
   return {
-    ...(settings.announcement ? { announcement: settings.announcement } : {}),
+    ...(stringValue(settings.announcement) ? { announcement: stringValue(settings.announcement) } : {}),
     ...(logo ? { logo } : {}),
     contact: {
-      ...(settings.contact?.phone ? { phone: settings.contact.phone } : {}),
-      ...(settings.contact?.email ? { email: settings.contact.email } : {}),
-      ...(settings.contact?.whatsapp ? { whatsapp: settings.contact.whatsapp } : {}),
+      ...(stringValue(contact.phone) ? { phone: stringValue(contact.phone) } : {}),
+      ...(stringValue(contact.email) ? { email: stringValue(contact.email) } : {}),
+      ...(stringValue(contact.whatsapp) ? { whatsapp: stringValue(contact.whatsapp) } : {}),
     },
     ...(settings.footer ? { footer: settings.footer } : {}),
-    ...(settings.footerSettings ? {
+    ...(footerSettings ? {
       footerSettings: {
-        ...(settings.footerSettings.tagline ? { tagline: settings.footerSettings.tagline } : {}),
-        columns: (settings.footerSettings.columns ?? []).map((column) => ({
-          heading: column.heading,
-          links: column.links ?? [],
-        })),
-        ...(settings.footerSettings.copyright ? { copyright: settings.footerSettings.copyright } : {}),
+        ...(stringValue(footerSettings.tagline) ? { tagline: stringValue(footerSettings.tagline) } : {}),
+        columns,
+        ...(stringValue(footerSettings.copyright) ? { copyright: stringValue(footerSettings.copyright) } : {}),
       },
     } : {}),
     uiCopy: {
-      ...(settings.uiCopy?.goToTopLabel ? { goToTopLabel: settings.uiCopy.goToTopLabel } : {}),
-      ...(settings.uiCopy?.whatsappLabel ? { whatsappLabel: settings.uiCopy.whatsappLabel } : {}),
-      ...(settings.uiCopy?.analyticsAcceptLabel ? { analyticsAcceptLabel: settings.uiCopy.analyticsAcceptLabel } : {}),
-      ...(settings.uiCopy?.analyticsDeclineLabel ? { analyticsDeclineLabel: settings.uiCopy.analyticsDeclineLabel } : {}),
+      ...(stringValue(uiCopy.goToTopLabel) ? { goToTopLabel: stringValue(uiCopy.goToTopLabel) } : {}),
+      ...(stringValue(uiCopy.whatsappLabel) ? { whatsappLabel: stringValue(uiCopy.whatsappLabel) } : {}),
+      ...(stringValue(uiCopy.analyticsAcceptLabel) ? { analyticsAcceptLabel: stringValue(uiCopy.analyticsAcceptLabel) } : {}),
+      ...(stringValue(uiCopy.analyticsDeclineLabel) ? { analyticsDeclineLabel: stringValue(uiCopy.analyticsDeclineLabel) } : {}),
     },
-    ...(settings.defaultSeo ? {
+    ...(isRecord(settings.defaultSeo) ? {
       defaultSeo: {
-        ...(settings.defaultSeo.title ? { title: settings.defaultSeo.title } : {}),
-        ...(settings.defaultSeo.description ? { description: settings.defaultSeo.description } : {}),
+        ...(stringValue(settings.defaultSeo.title) ? { title: stringValue(settings.defaultSeo.title) } : {}),
+        ...(stringValue(settings.defaultSeo.description) ? { description: stringValue(settings.defaultSeo.description) } : {}),
         ...(defaultSeoImage ? { image: defaultSeoImage } : {}),
       },
     } : {}),
     analytics: {
-      ...(normalizeGA4ID(settings.analytics?.ga4MeasurementId) ? { ga4ID: normalizeGA4ID(settings.analytics?.ga4MeasurementId) } : {}),
-      ...(normalizeGTMID(settings.analytics?.googleTagManagerId) ? { gtmID: normalizeGTMID(settings.analytics?.googleTagManagerId) } : {}),
-      ...(normalizeMetaPixelID(settings.analytics?.metaPixelId) ? { metaPixelID: normalizeMetaPixelID(settings.analytics?.metaPixelId) } : {}),
-      ...(settings.analytics?.consentText ? { consentText: settings.analytics.consentText } : {}),
+      ...(normalizeGA4ID(stringValue(analytics.ga4MeasurementId)) ? { ga4ID: normalizeGA4ID(stringValue(analytics.ga4MeasurementId)) } : {}),
+      ...(normalizeGTMID(stringValue(analytics.googleTagManagerId)) ? { gtmID: normalizeGTMID(stringValue(analytics.googleTagManagerId)) } : {}),
+      ...(normalizeMetaPixelID(stringValue(analytics.metaPixelId)) ? { metaPixelID: normalizeMetaPixelID(stringValue(analytics.metaPixelId)) } : {}),
+      ...(stringValue(analytics.consentText) ? { consentText: stringValue(analytics.consentText) } : {}),
     },
   }
 }

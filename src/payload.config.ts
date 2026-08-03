@@ -16,18 +16,27 @@ import { SiteSettings } from './globals/SiteSettings'
 import { Coupons } from './collections/Coupons'
 import { Reviews } from './collections/Reviews'
 import { siteOrigins } from './lib/site-origins'
+import { logPayloadDiagnostic } from './lib/payload-diagnostics'
 
 nextEnv.loadEnvConfig(process.cwd())
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+function requiredEnvironmentVariable(name: 'DATABASE_URI' | 'PAYLOAD_SECRET'): string {
+  const value = process.env[name]
+  if (value) return value
+
+  const error = new Error(`${name} is required`)
+  logPayloadDiagnostic({ event: 'payload-configuration-invalid', operation: 'payload-config', field: name }, error)
+  throw error
+}
+
+const databaseURI = requiredEnvironmentVariable('DATABASE_URI')
+const payloadSecret = requiredEnvironmentVariable('PAYLOAD_SECRET')
 const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? ''
 const s3AccessKey = process.env.SUPABASE_S3_ACCESS_KEY_ID
 const s3SecretKey = process.env.SUPABASE_S3_SECRET_ACCESS_KEY
 const siteURL = process.env.NEXT_PUBLIC_SITE_URL
-
-if (!process.env.DATABASE_URI) throw new Error('DATABASE_URI is required')
-if (!process.env.PAYLOAD_SECRET) throw new Error('PAYLOAD_SECRET is required')
 
 export default buildConfig({
   serverURL: siteURL,
@@ -58,13 +67,13 @@ export default buildConfig({
       SuperscriptFeature(),
     ],
   }),
-  secret: process.env.PAYLOAD_SECRET,
+  secret: payloadSecret,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
     // Keep the pool tiny for the shared Supabase session pooler — it caps
     // clients (EMAXCONNSESSION at pool_size: 15) under concurrent SSR.
     pool: {
-      connectionString: process.env.DATABASE_URI,
+      connectionString: databaseURI,
       max: 3,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 15_000,

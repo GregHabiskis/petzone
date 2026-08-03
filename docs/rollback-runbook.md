@@ -177,7 +177,7 @@ separate `.env.test` with its credentials.
 | Preservation baseline | `backups/baselines/baseline-production-2026-07-26.json` |
 | Database backup | `backups/db/backup-2026-07-26T*.json` |
 | Media backup | `backups/media/` (6 files with manifest) |
-| Package manager | pnpm 11.15.0 |
+| Package manager | pnpm 11.18.0 |
 | Node version | 22.23.1 |
 | Payload version | ^3.86.0 |
 | Supabase project | `sqwmabfgiofwtzbylmlg` (ap-northeast-1) |

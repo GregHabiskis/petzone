@@ -32,6 +32,7 @@ describe('normalizeMediaURL', () => {
     expect(normalizeMediaURL('   ')).toBeUndefined()
     expect(normalizeMediaURL('https://cdn.example.com/x.jpg')).toBe('https://cdn.example.com/x.jpg')
     expect(normalizeMediaURL('not a url')).toBeUndefined()
+    expect(normalizeMediaURL(42 as unknown as string)).toBeUndefined()
   })
 
   it('falls back for missing product images', () => {

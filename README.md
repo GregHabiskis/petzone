@@ -9,7 +9,7 @@ PetZone is an English pet-commerce and veterinary-care application for Banglades
 - PostgreSQL on Supabase
 - Supabase S3-compatible Storage
 - Vitest and Testing Library
-- Node.js 20 or 22 and pnpm
+- Node.js 22 and pnpm 11.18.0
 
 ## Local setup
 

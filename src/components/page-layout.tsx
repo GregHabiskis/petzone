@@ -33,30 +33,47 @@ type LayoutBlock = {
 }
 type SlotRegistry = Partial<Record<ApplicationSlot, React.ReactNode>>
 
-function mediaData(value: MediaValue | undefined) {
-  const url = value && typeof value === 'object' ? normalizeMediaURL(value.url) : undefined
-  return url ? { url, alt: (value && typeof value === 'object' && value.alt) || '', width: (value && typeof value === 'object' && value.width) || undefined, height: (value && typeof value === 'object' && value.height) || undefined } : undefined
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-function CTAList({ actions: value }: { actions?: Action[] | null }) {
-  const actions = (value ?? []).filter((action): action is Action & { label: string; href: string } => Boolean(action.label && action.href && validateCMSHref(action.href) === true))
+function mediaData(value: unknown) {
+  if (!isRecord(value)) return undefined
+  const url = normalizeMediaURL(typeof value.url === 'string' ? value.url : undefined)
+  if (!url) return undefined
+  return {
+    url,
+    alt: typeof value.alt === 'string' ? value.alt : '',
+    width: typeof value.width === 'number' ? value.width : undefined,
+    height: typeof value.height === 'number' ? value.height : undefined,
+  }
+}
+
+function CTAList({ actions: value }: { actions?: unknown }) {
+  const actions = (Array.isArray(value) ? value : []).flatMap((action): Array<Action & { label: string; href: string }> => {
+    if (!isRecord(action) || typeof action.label !== 'string' || typeof action.href !== 'string' || validateCMSHref(action.href) !== true) return []
+    return [{ label: action.label, href: action.href, style: action.style === 'secondary' ? 'secondary' : 'primary' }]
+  })
   if (!actions.length) return null
   return <div className="hero-actions">{actions.map((action, index) => <Link key={`${action.href}-${index}`} className={action.style === 'secondary' ? 'secondary-button' : 'primary-button'} href={action.href}>{action.label}</Link>)}</div>
 }
 
 export function PageHero({ hero, fallbackTitle, legacyImage }: { hero?: Hero | null; fallbackTitle: string; legacyImage?: MediaValue }) {
   const image = mediaData(hero?.media) ?? mediaData(legacyImage)
-  const heading = hero?.heading || fallbackTitle
-  const hasCustomHero = Boolean(hero?.eyebrow || hero?.lead || image || hero?.actions?.length)
+  const heading = typeof hero?.heading === 'string' && hero.heading.trim() ? hero.heading : fallbackTitle
+  const eyebrow = typeof hero?.eyebrow === 'string' && hero.eyebrow.trim() ? hero.eyebrow : undefined
+  const hasCustomHero = Boolean(eyebrow || hero?.lead || image || (Array.isArray(hero?.actions) && hero.actions.length))
   if (!hasCustomHero) return <section className="page-hero"><div className="shell"><h1>{heading}</h1></div></section>
-  return <section className="cms-hero"><div className={`shell cms-hero-grid media-${hero?.imagePosition || 'right'}`}><div className="cms-hero-copy">{hero?.eyebrow ? <p className="eyebrow">{hero.eyebrow}</p> : null}<h1>{heading}</h1><div className="hero-lead"><CMSRichText data={hero?.lead} /></div><CTAList actions={hero?.actions} /></div>{image ? <div className="cms-hero-media"><Image src={image.url} alt={image.alt} fill sizes="(max-width: 767px) 100vw, 50vw" /></div> : null}</div></section>
+  return <section className="cms-hero"><div className={`shell cms-hero-grid media-${hero?.imagePosition || 'right'}`}><div className="cms-hero-copy">{eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}<h1>{heading}</h1><div className="hero-lead"><CMSRichText data={hero?.lead} /></div><CTAList actions={hero?.actions} /></div>{image ? <div className="cms-hero-media"><Image src={image.url} alt={image.alt} fill sizes="(max-width: 767px) 100vw, 50vw" /></div> : null}</div></section>
 }
 
 const iconMap = { heart: Heart, shield: ShieldCheck, delivery: Truck, vet: Stethoscope, paw: PawPrint }
 const idOf = (value: unknown) => typeof value === 'object' && value && 'id' in value ? String(value.id) : String(value)
 
 function BlockHeading({ block }: { block: LayoutBlock }) {
-  return <div className="section-heading"><div>{block.eyebrow ? <p className="eyebrow">{String(block.eyebrow)}</p> : null}{block.heading ? <h2>{String(block.heading)}</h2> : null}</div>{block.content ? <div className="cms-heading-copy"><CMSRichText data={block.content} /></div> : null}</div>
+  const eyebrow = typeof block.eyebrow === 'string' || typeof block.eyebrow === 'number' ? String(block.eyebrow) : undefined
+  const heading = typeof block.heading === 'string' || typeof block.heading === 'number' ? String(block.heading) : undefined
+  return <div className="section-heading"><div>{eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}{heading ? <h2>{heading}</h2> : null}</div>{block.content ? <div className="cms-heading-copy"><CMSRichText data={block.content} /></div> : null}</div>
 }
 
 function selectProducts(block: LayoutBlock, products: Product[]) {
@@ -94,34 +111,43 @@ function archiveRequests(blocks: LayoutBlock[]): StorefrontProductArchiveRequest
     }))
 }
 
+function isLayoutBlock(value: unknown): value is LayoutBlock {
+  return isRecord(value) && typeof value.blockType === 'string'
+}
+
+type FeatureCard = { id?: string; icon?: keyof typeof iconMap; title: string; content?: unknown; href?: string }
+
+function isFeatureCard(value: unknown): value is FeatureCard {
+  return isRecord(value) && typeof value.title === 'string'
+}
+
 export async function PageLayout({ blocks = [], applicationSlots = {}, products, posts }: { blocks?: LayoutBlock[] | null; applicationSlots?: SlotRegistry; products?: Product[]; posts?: StorefrontPostSummary[] }) {
-  const layout = blocks ?? []
+  const layout = Array.isArray(blocks) ? blocks.filter(isLayoutBlock) : []
   const needsProducts = layout.some((block) => block.blockType === 'productArchive')
   const needsPosts = layout.some((block) => block.blockType === 'postArchive')
   const requests = archiveRequests(layout)
   const [availableProducts, availablePosts] = await Promise.all([
     products ?? (needsProducts ? getStorefrontArchiveProducts(requests) : Promise.resolve([])),
-    posts ?? (needsPosts ? getStorefrontPosts() : Promise.resolve([])),
+    posts ?? (needsPosts ? getStorefrontPosts(12) : Promise.resolve([])),
   ])
 
   return <>{layout.map((block, index) => {
     const key = block.id || `${block.blockType}-${index}`
     if (block.blockType === 'richText') return <section className={`section shell cms-rich-text ${block.width === 'wide' ? 'is-wide' : ''}`} key={key}><CMSRichText data={block.content} /></section>
-    if (block.blockType === 'mediaText') {
-      const media = mediaData(block.media as MediaValue)
-      return <section className="section shell" key={key}><div className={`cms-media-text media-${block.mediaPosition === 'right' ? 'right' : 'left'}`}>{media ? <div className="cms-media"><Image src={media.url} alt={media.alt} fill sizes="(max-width: 767px) 100vw, 50vw" /></div> : null}<div className="cms-block-copy"><BlockHeading block={block} /><CTAList actions={block.actions as Action[]} /></div></div></section>
-    }
-    if (block.blockType === 'cta') return <section className="section shell" key={key}><div className="cms-cta"><BlockHeading block={block} /><CTAList actions={block.actions as Action[]} /></div></section>
-    if (block.blockType === 'featureCards') {
-      return <section className="section shell" key={key}><BlockHeading block={block} /><div className="cms-feature-grid">{(Array.isArray(block.cards) ? block.cards : []).slice(0, 6).map((card, cardIndex) => {
-        const typed = card as { id?: string; icon?: keyof typeof iconMap; title?: string; content?: unknown; href?: string }
-        const Icon = iconMap[typed.icon || 'paw'] || PawPrint
+     if (block.blockType === 'mediaText') {
+       const media = mediaData(block.media)
+       return <section className="section shell" key={key}><div className={`cms-media-text media-${block.mediaPosition === 'right' ? 'right' : 'left'}`}>{media ? <div className="cms-media"><Image src={media.url} alt={media.alt} fill sizes="(max-width: 767px) 100vw, 50vw" /></div> : null}<div className="cms-block-copy"><BlockHeading block={block} /><CTAList actions={block.actions} /></div></div></section>
+     }
+     if (block.blockType === 'cta') return <section className="section shell" key={key}><div className="cms-cta"><BlockHeading block={block} /><CTAList actions={block.actions} /></div></section>
+     if (block.blockType === 'featureCards') {
+       return <section className="section shell" key={key}><BlockHeading block={block} /><div className="cms-feature-grid">{(Array.isArray(block.cards) ? block.cards.filter(isFeatureCard) : []).slice(0, 6).map((typed, cardIndex) => {
+         const Icon = iconMap[typed.icon || 'paw'] || PawPrint
         const cardBody = <><Icon aria-hidden="true" /><h3>{typed.title}</h3><CMSRichText data={typed.content} /></>
         return typed.href && validateCMSHref(typed.href) === true ? <Link className="cms-feature-card" href={typed.href} key={typed.id || cardIndex}>{cardBody}</Link> : <article className="cms-feature-card" key={typed.id || cardIndex}>{cardBody}</article>
-      })}</div></section>
+       })}</div></section>
     }
     if (block.blockType === 'productArchive') return <section className="section shell" key={key}><BlockHeading block={block} /><div className="product-grid">{selectProducts(block, availableProducts).map((product) => <ProductCard product={product} key={product.id} />)}</div></section>
-    if (block.blockType === 'postArchive') return <section className="section shell" key={key}><BlockHeading block={block} /><div className="blog-grid">{selectPosts(block, availablePosts).map((post) => <article className="blog-card" key={post.id}><p className="eyebrow">{post.category}</p><h2 lang="bn">{post.title}</h2>{post.excerpt ? <p className="blog-card-excerpt" lang="bn">{post.excerpt}</p> : null}<Link href={`/blog/${post.slug}`}>বিস্তারিত পড়ুন →</Link></article>)}</div></section>
+     if (block.blockType === 'postArchive') return <section className="section shell" key={key}><BlockHeading block={block} /><div className="blog-grid">{selectPosts(block, availablePosts).map((post) => <article className="blog-card" key={post.id}><p className="eyebrow">{post.category}</p><h2 lang="bn">{post.title}</h2>{post.excerpt ? <p className="blog-card-excerpt" lang="bn">{post.excerpt}</p> : null}<Link href={`/blog/${post.slug}`}>বিস্তারিত পড়ুন →</Link></article>)}</div></section>
     if (block.blockType === 'notice') return <section className="shell" key={key}><aside className={`cms-notice tone-${String(block.tone || 'information')}`}><CMSRichText data={block.content} /></aside></section>
     if (block.blockType === 'applicationSlot' && APPLICATION_SLOTS.includes(block.slot as ApplicationSlot)) return <div className="cms-application-slot" key={key}>{applicationSlots[block.slot as ApplicationSlot] ?? null}</div>
     return null

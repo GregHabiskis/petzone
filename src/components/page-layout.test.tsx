@@ -78,4 +78,16 @@ describe('Page layout rendering', () => {
     expect(screen.getByText('Catalog one')).toBeInTheDocument()
     expect(screen.queryByText('Catalog two')).not.toBeInTheDocument()
   })
+
+  it('ignores malformed editorial actions and feature cards without crashing', async () => {
+    const view = await PageLayout({
+      blocks: [
+        { id: 'cta', blockType: 'cta', heading: 'Contact', actions: { label: 'broken' } },
+        { id: 'features', blockType: 'featureCards', heading: 'Care', cards: [null, { title: 'Safe care', content: richText('Safe copy') }] },
+      ] as never,
+    })
+    render(view)
+    expect(screen.getByText('Safe care')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'broken' })).not.toBeInTheDocument()
+  })
 })

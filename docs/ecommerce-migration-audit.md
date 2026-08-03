@@ -144,7 +144,7 @@ PetZone/
 | Property | Value |
 |----------|-------|
 | Node.js | 22.23.1 (engines: >=20.9.0 <24) |
-| Package manager | pnpm 11.15.0 |
+| Package manager | pnpm 11.18.0 |
 | Lockfile | `pnpm-lock.yaml` |
 | Next.js | 16.2.10 |
 | Payload | ^3.86.0 |

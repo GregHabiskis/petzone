@@ -134,8 +134,9 @@ function categoryName(document: Pick<PayloadProduct, 'categories' | 'petTypes'>)
   const petTypes = Array.isArray(document.petTypes)
     ? document.petTypes.filter((pet): pet is NonNullable<typeof pet> => Boolean(pet))
     : []
+  const categories = Array.isArray(document.categories) ? document.categories : []
   return petTypes[0]
-    ?? document.categories?.map(relationshipName).find(Boolean)
+    ?? categories.map(relationshipName).find(Boolean)
     ?? 'Other'
 }
 
@@ -217,7 +218,8 @@ function optionGroups(value: unknown): ProductOptionGroups | undefined {
 }
 
 export function mapStorefrontProduct(document: PayloadProduct): Product {
-  const variants = (document.variants ?? []).flatMap((variant) => {
+  const variants = (Array.isArray(document.variants) ? document.variants : []).flatMap((variant) => {
+    if (!variant || typeof variant !== 'object') return []
     if (!variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null) return []
     const image = mediaImage(variant.image)
     const options = optionMap(variant.options)
@@ -227,8 +229,9 @@ export function mapStorefrontProduct(document: PayloadProduct): Product {
   const petTypes = Array.isArray(document.petTypes)
     ? document.petTypes.filter((pet): pet is NonNullable<typeof pet> => Boolean(pet))
     : []
+  const categories = Array.isArray(document.categories) ? document.categories : []
   const category = petTypes[0]
-    ?? document.categories?.map(relationshipName).find(Boolean)
+    ?? categories.map(relationshipName).find(Boolean)
     ?? 'Other'
   const images = Array.isArray(document.images) ? document.images : []
   const image = images.map((entry) => mediaURL(entry)).find(Boolean) ?? FALLBACK_PRODUCT_IMAGE
@@ -420,22 +423,82 @@ export async function searchStorefrontProducts(query: string): Promise<Storefron
   return result.docs.map((document) => mapStorefrontSearchProduct(document as PayloadProduct))
 }
 
-const MAX_ARCHIVE_PRODUCTS = 60
+type StorefrontArchiveFacet = {
+  id: string
+  name: string
+  price: number
+  compareAtPrice?: number
+  featured?: boolean
+  featuredOrder?: number
+  createdAt?: string
+}
 
-function archiveIDs(facets: StorefrontCatalogFacet[], requests: StorefrontProductArchiveRequest[]): string[] {
-  const byName = [...facets].sort((a, b) => a.name.localeCompare(b.name, 'en'))
+type ArchiveFacetSource = StorefrontProductArchiveRequest['source'] | 'catalog'
+const MAX_ARCHIVE_PRODUCTS = 60
+const ARCHIVE_FACET_SELECT = {
+  name: true,
+  price: true,
+  compareAtPrice: true,
+  featured: true,
+  featuredOrder: true,
+  createdAt: true,
+} as const
+
+function mapStorefrontArchiveFacet(document: PayloadProduct): StorefrontArchiveFacet {
+  return {
+    id: String(document.id),
+    name: document.name,
+    price: document.price,
+    ...(typeof document.compareAtPrice === 'number' ? { compareAtPrice: document.compareAtPrice } : {}),
+    ...(document.featured ? { featured: true } : {}),
+    ...(typeof document.featuredOrder === 'number' ? { featuredOrder: document.featuredOrder } : {}),
+    ...(document.createdAt ? { createdAt: document.createdAt } : {}),
+  }
+}
+
+async function readStorefrontArchiveFacets(source: ArchiveFacetSource, limit: number): Promise<StorefrontArchiveFacet[]> {
+  const safeLimit = Math.min(MAX_ARCHIVE_PRODUCTS, Math.max(1, limit))
+  const where: Where = {
+    and: [
+      { status: { equals: 'active' } },
+      ...(source === 'featured' ? [{ featured: { equals: true } }] : []),
+      ...(source === 'offers' ? [{ compareAtPrice: { greater_than: 0 } }] : []),
+    ],
+  }
+  const payload = await getPayloadClient(`getStorefrontArchiveFacets:${source}`)
+  const result = await auditPayloadResult({
+    operation: `storefront-archive-facets:${source}`,
+    collection: 'products',
+    caller: 'getStorefrontArchiveProducts',
+    depth: 0,
+    limit: safeLimit,
+  }, () => payload.find({
+    collection: 'products',
+    where,
+    depth: 0,
+    limit: safeLimit,
+    pagination: false,
+    overrideAccess: false,
+    sort: source === 'latest' ? '-createdAt' : 'name',
+    select: ARCHIVE_FACET_SELECT,
+  }))
+  return result.docs.map((document) => mapStorefrontArchiveFacet(document as PayloadProduct))
+}
+
+function archiveIDs(facetsBySource: ReadonlyMap<ArchiveFacetSource, StorefrontArchiveFacet[]>, requests: StorefrontProductArchiveRequest[]): string[] {
+  const featured = facetsBySource.get('featured') ?? []
+  const fallback = facetsBySource.get('catalog') ?? []
   const selected: string[] = []
   const seen = new Set<string>()
   for (const request of requests) {
     const limit = Math.min(12, Math.max(1, request.limit))
-    const featured = facets.filter((product) => product.featured).sort((a, b) => (a.featuredOrder ?? Number.MAX_SAFE_INTEGER) - (b.featuredOrder ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name, 'en'))
     const candidates = request.source === 'manual'
       ? (request.productIDs ?? []).map((id) => ({ id }))
       : request.source === 'featured'
-        ? (featured.length ? featured : byName)
+        ? [...(featured.length ? featured : fallback)].sort((a, b) => (a.featuredOrder ?? Number.MAX_SAFE_INTEGER) - (b.featuredOrder ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name, 'en'))
         : request.source === 'offers'
-          ? facets.filter((product) => typeof product.compareAtPrice === 'number' && product.compareAtPrice > product.price)
-          : byName
+          ? (facetsBySource.get('offers') ?? []).filter((product) => typeof product.compareAtPrice === 'number' && product.compareAtPrice > product.price)
+          : facetsBySource.get('latest') ?? []
     for (const candidate of candidates.slice(0, limit)) {
       if (seen.has(candidate.id) || selected.length >= MAX_ARCHIVE_PRODUCTS) continue
       seen.add(candidate.id)
@@ -460,8 +523,16 @@ export const getStorefrontArchiveProducts = cache(async (requests: StorefrontPro
     productIDs: request.productIDs?.map(String),
     limit: Math.min(12, Math.max(1, Number(request.limit) || 1)),
   }))
-  const facets = normalized.some((request) => request.source !== 'manual') ? await getStorefrontCatalogFacets() : []
-  const ids = archiveIDs(facets, normalized)
+  const facetsBySource = new Map<ArchiveFacetSource, StorefrontArchiveFacet[]>()
+  for (const source of [...new Set(normalized.filter((request) => request.source !== 'manual').map((request) => request.source))]) {
+    const limit = normalized.filter((request) => request.source === source).reduce((total, request) => total + request.limit, 0)
+    facetsBySource.set(source, await readStorefrontArchiveFacets(source, limit))
+  }
+  if (facetsBySource.has('featured') && !facetsBySource.get('featured')?.length) {
+    const limit = normalized.filter((request) => request.source === 'featured').reduce((total, request) => total + request.limit, 0)
+    facetsBySource.set('catalog', await readStorefrontArchiveFacets('catalog', limit))
+  }
+  const ids = archiveIDs(facetsBySource, normalized)
   return cachedStorefrontArchiveProducts(ids)
 })
 

@@ -4,7 +4,7 @@ import { auditPayloadResult } from './egress-audit'
 import { getPayloadClient } from './payload-client'
 import { cachePublicReader, pagePublicTags, postPublicTags, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from './public-cache'
 
-export type StorefrontPostSummary = Pick<Post, 'id' | 'title' | 'slug' | 'category' | 'excerpt' | 'featuredImage' | 'publishedAt' | 'updatedAt'>
+export type StorefrontPostSummary = Pick<Post, 'id' | 'title' | 'slug' | 'category' | 'excerpt' | 'publishedAt' | 'updatedAt'>
 
 const PAGE_SELECT = {
   title: true,
@@ -21,7 +21,6 @@ const POST_LIST_SELECT = {
   slug: true,
   category: true,
   excerpt: true,
-  featuredImage: true,
   publishedAt: true,
   updatedAt: true,
 } as const
@@ -65,19 +64,27 @@ export const getStorefrontPage = cache(async (slug: string): Promise<Page | unde
   return cached(slug)
 })
 
-async function readStorefrontPosts(): Promise<StorefrontPostSummary[]> {
+const DEFAULT_POST_LIST_LIMIT = 100
+const MAX_POST_LIST_LIMIT = 100
+
+function postListLimit(value: number): number {
+  return Math.min(MAX_POST_LIST_LIMIT, Math.max(1, Number.isInteger(value) ? value : DEFAULT_POST_LIST_LIMIT))
+}
+
+async function readStorefrontPosts(limit = DEFAULT_POST_LIST_LIMIT): Promise<StorefrontPostSummary[]> {
+  const safeLimit = postListLimit(limit)
   const payload = await getPayloadClient('getStorefrontPosts')
   const result = await auditPayloadResult({
     operation: 'storefront-posts',
     collection: 'posts',
     caller: 'getStorefrontPosts',
     depth: 1,
-    limit: 100,
+    limit: safeLimit,
   }, () => payload.find({
     collection: 'posts',
     where: { _status: { equals: 'published' } },
     depth: 1,
-    limit: 100,
+    limit: safeLimit,
     pagination: false,
     overrideAccess: false,
     sort: '-publishedAt',
@@ -91,7 +98,7 @@ const cachedStorefrontPosts = cachePublicReader('post-list', readStorefrontPosts
   revalidate: PUBLIC_CACHE_TTLS.content,
 })
 
-export const getStorefrontPosts = cache(async (): Promise<StorefrontPostSummary[]> => cachedStorefrontPosts())
+export const getStorefrontPosts = cache(async (limit = DEFAULT_POST_LIST_LIMIT): Promise<StorefrontPostSummary[]> => cachedStorefrontPosts(postListLimit(limit)))
 
 async function readStorefrontPost(slug: string): Promise<Post | undefined> {
   const payload = await getPayloadClient('getStorefrontPost')

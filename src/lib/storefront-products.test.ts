@@ -135,6 +135,18 @@ describe('mapStorefrontProduct', () => {
     expect(product).not.toHaveProperty('shortDescription')
   })
 
+  it('falls back safely when relationship and variant arrays are malformed', () => {
+    const product = mapStorefrontProduct({
+      ...document,
+      categories: {} as never,
+      petTypes: null,
+      variants: {} as never,
+    })
+
+    expect(product.category).toBe('Other')
+    expect(product).not.toHaveProperty('variants')
+  })
+
   it('maps structured variant options and normalized variant media', () => {
     const product = mapStorefrontProduct({
       ...document,

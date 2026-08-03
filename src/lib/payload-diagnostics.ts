@@ -1,9 +1,10 @@
 export type PayloadDiagnosticContext = {
-  event: 'payload-initialization-failed' | 'payload-query-failed'
+  event: 'payload-initialization-failed' | 'payload-query-failed' | 'payload-configuration-invalid' | 'payload-content-invalid'
   operation: string
   collection?: string
   caller?: string
   route?: string
+  field?: string
   depth?: number
   limit?: number
 }

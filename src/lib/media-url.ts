@@ -20,7 +20,7 @@ function encodeMediaPath(pathname: string): string {
 }
 
 export function normalizeMediaURL(value: string | null | undefined): string | undefined {
-  if (!value) return undefined
+  if (typeof value !== 'string' || !value) return undefined
   const trimmed = value.trim()
   if (!trimmed) return undefined
 

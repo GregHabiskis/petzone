@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: '/favicon.ico', destination: '/icon.png', permanent: true },
       { source: '/brand/:slug', destination: '/brands/:slug', permanent: true },
       { source: '/product-category/brands/:slug', destination: '/brands/:slug', permanent: true },
       { source: '/book-an-appointment', destination: '/vet-care', permanent: true },

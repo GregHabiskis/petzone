@@ -114,6 +114,26 @@ describe('public Payload reader query shapes', () => {
     expect(findCall('products')).toMatchObject({ depth: 1, limit: 1, pagination: false, where: { and: [{ status: { equals: 'active' } }, { id: { in: ['9'] } }] } })
   })
 
+  it('uses a bounded direct featured query instead of scanning catalog facets', async () => {
+    mocks.find.mockResolvedValueOnce({
+      docs: [{ id: 12, name: 'Featured food', price: 500, featured: true, featuredOrder: 1 }],
+      totalDocs: 1,
+      hasNextPage: false,
+    }).mockResolvedValueOnce({
+      docs: [{ id: 12, name: 'Featured food', slug: 'featured-food', sku: 'FEATURED-1', price: 500, weightGrams: 100, stock: 3, brand: { id: 3, name: 'Brand' }, categories: [], petTypes: [], images: [], variants: [] }],
+      totalDocs: 1,
+      hasNextPage: false,
+    })
+
+    const products = await getStorefrontArchiveProducts([{ source: 'featured', limit: 4 }])
+    const productQueries = mocks.find.mock.calls.map(([query]) => query).filter((query) => query.collection === 'products')
+    expect(products).toHaveLength(1)
+    expect(productQueries[0]).toMatchObject({ depth: 0, limit: 4, pagination: false, where: { and: [{ status: { equals: 'active' } }, { featured: { equals: true } }] } })
+    expect(productQueries[0].select).not.toHaveProperty('images')
+    expect(productQueries[0].select).not.toHaveProperty('variants')
+    expect(productQueries[1]).toMatchObject({ depth: 1, limit: 1, pagination: false, where: { and: [{ status: { equals: 'active' } }, { id: { in: ['12'] } }] } })
+  })
+
   it('uses bounded context and candidate reads for cart recommendations', async () => {
     mocks.find.mockResolvedValueOnce({
       docs: [{ id: 1, slug: 'cart-food', brand: 3, categories: [4], petTypes: ['Cat'] }],
@@ -186,6 +206,7 @@ describe('public Payload reader query shapes', () => {
       select: expect.objectContaining({ title: true, excerpt: true }),
     })
     expect(listing.select).not.toHaveProperty('content')
+    expect(listing.select).not.toHaveProperty('featuredImage')
 
     mocks.find.mockReset()
     mocks.find.mockResolvedValue({ docs: [], totalDocs: 0, hasNextPage: false })
@@ -198,6 +219,13 @@ describe('public Payload reader query shapes', () => {
       pagination: false,
       select: expect.objectContaining({ content: true }),
     })
+  })
+
+  it('allows homepage callers to cap post previews', async () => {
+    await getStorefrontPosts(12)
+    const listings = mocks.find.mock.calls.map(([query]) => query).filter((query) => query.collection === 'posts')
+    const listing = listings[listings.length - 1]
+    expect(listing).toMatchObject({ depth: 1, limit: 12, pagination: false })
   })
 
   it('keeps page fields explicit and deduplicates repeated page reads', async () => {

@@ -1,6 +1,6 @@
 import { CMSPage } from '@/components/cms-page'
 import { pageMetadata } from '@/lib/metadata'
-import { getStorefrontPosts } from '@/lib/storefront-content'
+import { getStorefrontPage, getStorefrontPosts } from '@/lib/storefront-content'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,6 +9,6 @@ export function generateMetadata() {
 }
 
 export default async function Home() {
-  const posts = await getStorefrontPosts()
-  return <CMSPage slug="home" eyebrow="PET ZONE" fallbackTitle="Pet Zone" posts={posts} />
+  const [page, posts] = await Promise.all([getStorefrontPage('home'), getStorefrontPosts(12)])
+  return <CMSPage slug="home" eyebrow="PET ZONE" fallbackTitle="Pet Zone" page={page ?? null} posts={posts} />
 }
