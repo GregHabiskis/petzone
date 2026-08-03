@@ -1,7 +1,6 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
 import { z } from 'zod'
 import { buildCustomerSessionCookie } from '@/lib/customer-session'
+import { getPayloadClient } from '@/lib/payload-client'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { getClientIp, isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 
@@ -21,7 +20,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await readBoundedJson(request))
   if (!parsed.success) return Response.json({ error: 'Enter your phone/email and password.' }, { status: 400 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('store-login')
   const { username, email, password } = parsed.data
   const credentials = username ? { username, password } : { email: email || '', password }
 

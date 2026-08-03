@@ -510,7 +510,7 @@ async function resolveProducts(): Promise<{ products: ResolvedProduct[]; errors:
 async function allDocs(payload: Awaited<ReturnType<typeof getPayload>>, collection: 'brands' | 'categories' | 'media' | 'products') {
   const docs: Record<string, unknown>[] = []
   for (let page = 1, hasNextPage = true; hasNextPage; page += 1) {
-    const result = await payload.find({ collection, depth: 0, limit: 500, page, locale: 'all', overrideAccess: true })
+    const result = await payload.find({ collection, depth: 0, limit: 500, page, overrideAccess: true })
     docs.push(...result.docs as unknown as Record<string, unknown>[])
     hasNextPage = Boolean(result.hasNextPage)
   }

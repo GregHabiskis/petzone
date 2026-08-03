@@ -1,9 +1,8 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
 import { z } from 'zod'
 import { shippingQuote, type PaymentMethod, type ShippingMethod } from '@/lib/commerce'
 import { calculateDiscountedTotals, validateCouponWithPayload } from '@/lib/coupons'
 import { getCustomerFromHeaders } from '@/lib/customer-session'
+import { getPayloadClient } from '@/lib/payload-client'
 import { resolvePayloadCart } from '@/lib/payload-cart'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
@@ -18,7 +17,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   if (!isSameSiteRequest(request)) return Response.json({ error: 'Invalid request origin.' }, { status: 403 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('store-coupon-validation')
   const user = await getCustomerFromHeaders(payload, request.headers)
   if (!user) return Response.json({ error: 'You must sign in to apply a coupon.' }, { status: 401 })
 

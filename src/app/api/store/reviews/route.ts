@@ -1,7 +1,6 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
 import { z } from 'zod'
 import { getCustomerFromHeaders } from '@/lib/customer-session'
+import { getPayloadClient } from '@/lib/payload-client'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 
@@ -10,7 +9,7 @@ export async function GET(request: Request) {
   const productSlug = searchParams.get('productSlug')
   if (!productSlug || productSlug.length > 160) return Response.json({ error: 'productSlug is required' }, { status: 400 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('store-reviews-get')
   const reviews = await payload.find({
     collection: 'reviews',
     where: { productSlug: { equals: productSlug } },
@@ -40,7 +39,7 @@ const createSchema = z.object({
 export async function POST(request: Request) {
   if (!isSameSiteRequest(request)) return Response.json({ error: 'Invalid request origin.' }, { status: 403 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('store-reviews-create')
   const user = await getCustomerFromHeaders(payload, request.headers)
   if (!user) return Response.json({ error: 'Sign in to leave a review.' }, { status: 401 })
 

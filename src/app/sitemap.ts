@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { auditPayloadResult } from '@/lib/egress-audit'
+import { getPayloadClient } from '@/lib/payload-client'
 import { cachePublicReader, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from '@/lib/public-cache'
 
 export const dynamic = 'force-dynamic'
@@ -44,8 +45,7 @@ export function buildSitemap(baseURL: string, documents: SitemapDocuments): Meta
 }
 
 const readSitemapDocuments = cachePublicReader('sitemap-documents', async (): Promise<SitemapDocuments> => {
-  const [{ getPayload }, { default: config }] = await Promise.all([import('payload'), import('@payload-config')])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('sitemap')
   const [pages, posts, products] = await Promise.all([
     auditPayloadResult({ operation: 'sitemap-pages', collection: 'pages', caller: 'sitemap', depth: 0, limit: 1000 }, () => payload.find({ collection: 'pages', where: { _status: { equals: 'published' } }, depth: 0, limit: 1000, pagination: false, overrideAccess: false, select: { slug: true, updatedAt: true } })),
     auditPayloadResult({ operation: 'sitemap-posts', collection: 'posts', caller: 'sitemap', depth: 0, limit: 1000 }, () => payload.find({ collection: 'posts', where: { _status: { equals: 'published' } }, depth: 0, limit: 1000, pagination: false, overrideAccess: false, select: { slug: true, updatedAt: true } })),

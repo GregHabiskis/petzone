@@ -43,7 +43,6 @@ async function main() {
         collection: slug as never,
         limit: 1000,
         pagination: false,
-        locale: 'all',
         overrideAccess: true,
         depth: 0,
       })

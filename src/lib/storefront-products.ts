@@ -4,6 +4,7 @@ import type { Brand, Media, Product as PayloadProduct } from '@/payload-types'
 import { filterProducts, normalizeCatalogFilters, type CatalogFilterProduct, type Product, type ProductImage, type ProductOptionGroups } from './commerce'
 import { auditPayloadResult } from './egress-audit'
 import { FALLBACK_PRODUCT_IMAGE, normalizeMediaURL } from './media-url'
+import { getPayloadClient } from './payload-client'
 import { cachePublicReader, productPublicTags, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from './public-cache'
 
 /** Catalog cards/search never need Lexical bodies — keep server-rendered page payloads small. */
@@ -266,11 +267,7 @@ export function mapStorefrontProduct(document: PayloadProduct): Product {
 }
 
 async function readStorefrontProducts(): Promise<Product[]> {
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('getStorefrontProducts')
   const result = await auditPayloadResult({
     operation: 'storefront-products',
     collection: 'products',
@@ -298,11 +295,7 @@ const cachedStorefrontProducts = cachePublicReader('catalog-products', readStore
 export const getStorefrontProducts = cache(async (): Promise<Product[]> => cachedStorefrontProducts())
 
 async function readStorefrontCatalogFacets(): Promise<StorefrontCatalogFacet[]> {
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('getStorefrontCatalogFacets')
   const result = await auditPayloadResult({
     operation: 'storefront-catalog-facets',
     collection: 'products',
@@ -344,11 +337,7 @@ function positivePage(value: string | null | undefined): number {
 
 async function readStorefrontCardProducts(ids: string[], caller: string): Promise<Product[]> {
   if (!ids.length) return []
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient(caller)
   const result = await auditPayloadResult({
     operation: 'storefront-card-products',
     collection: 'products',
@@ -398,11 +387,7 @@ export async function searchStorefrontProducts(query: string): Promise<Storefron
   const normalized = query.trim().slice(0, 100)
   if (normalized.length < 2) return []
 
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('searchStorefrontProducts')
   const result = await auditPayloadResult({
     operation: 'storefront-product-search',
     collection: 'products',
@@ -493,11 +478,7 @@ export async function getStorefrontCartRecommendationCandidates(productIDs: stri
   const ids = [...new Set(productIDs.map((id) => id.trim()).filter(Boolean))].slice(0, 10)
   if (!ids.length) return []
 
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('getStorefrontCartRecommendationCandidates')
   const context = await auditPayloadResult({
     operation: 'storefront-cart-recommendation-context',
     collection: 'products',
@@ -555,11 +536,7 @@ export async function getStorefrontCartRecommendationCandidates(productIDs: stri
 }
 
 async function readStorefrontProductDocument(slug: string): Promise<PayloadProduct | undefined> {
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('getStorefrontProductDocument')
   const result = await auditPayloadResult({
     operation: 'storefront-product-detail',
     collection: 'products',
@@ -596,11 +573,7 @@ export const getStorefrontProductDocuments = cache(async (slug: string): Promise
 })
 
 async function readStorefrontBrands(): Promise<string[]> {
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('getStorefrontBrands')
   const result = await auditPayloadResult({
     operation: 'storefront-brands',
     collection: 'brands',
@@ -641,11 +614,7 @@ async function readStorefrontRelatedProducts(query: RelatedProductsQuery): Promi
   if (query.categoryIDs.length) matches.push({ categories: { in: query.categoryIDs } })
   if (!matches.length) return []
 
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('getStorefrontRelatedProducts')
   const result = await auditPayloadResult({
     operation: 'storefront-recommendations',
     collection: 'products',

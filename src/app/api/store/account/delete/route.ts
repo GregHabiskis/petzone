@@ -1,7 +1,7 @@
-import config from '@payload-config'
-import { commitTransaction, createLocalReq, getPayload, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
+import { commitTransaction, createLocalReq, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import { buildExpiredCustomerSessionCookie, getCustomerFromHeaders } from '@/lib/customer-session'
+import { getPayloadClient } from '@/lib/payload-client'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 
@@ -10,7 +10,7 @@ const schema = z.object({ password: z.string().min(1).max(128) })
 export async function POST(request: Request) {
   if (!isSameSiteRequest(request)) return Response.json({ error: 'Invalid request origin.' }, { status: 403 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('store-account-delete')
   const user = await getCustomerFromHeaders(payload, request.headers)
   if (!user) return Response.json({ error: 'Not authenticated.' }, { status: 401 })
 

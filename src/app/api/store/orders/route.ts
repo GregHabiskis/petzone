@@ -1,10 +1,10 @@
-import config from '@payload-config'
-import { commitTransaction, createLocalReq, getPayload, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
+import { commitTransaction, createLocalReq, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import { shippingQuote, type PaymentMethod, type ShippingMethod } from '@/lib/commerce'
 import { calculateDiscountedTotals, normalizeCouponCode, validateCouponWithPayload } from '@/lib/coupons'
 import { acquireAdvisoryLocks } from '@/lib/advisory-locks'
 import { getCustomerFromHeaders, type CustomerSessionUser } from '@/lib/customer-session'
+import { getPayloadClient } from '@/lib/payload-client'
 import { resolvePayloadCart } from '@/lib/payload-cart'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { getClientIp, isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
@@ -182,7 +182,7 @@ async function placeOrder(
 export async function POST(request: Request) {
   if (!isSameSiteRequest(request)) return Response.json({ error: 'Invalid request origin.' }, { status: 403 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('store-orders')
   const user = await getCustomerFromHeaders(payload, request.headers)
   if (!user) return Response.json({ error: 'You must sign in before placing an order.' }, { status: 401 })
 

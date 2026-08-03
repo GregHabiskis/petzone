@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import type { Page, Post } from '@/payload-types'
 import { auditPayloadResult } from './egress-audit'
+import { getPayloadClient } from './payload-client'
 import { cachePublicReader, pagePublicTags, postPublicTags, PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTLS } from './public-cache'
 
 export type StorefrontPostSummary = Pick<Post, 'id' | 'title' | 'slug' | 'category' | 'excerpt' | 'featuredImage' | 'publishedAt' | 'updatedAt'>
@@ -36,18 +37,8 @@ const POST_DETAIL_SELECT = {
   seo: true,
   updatedAt: true,
 } as const
-
-
-async function payloadClient() {
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  return getPayload({ config })
-}
-
 async function readStorefrontPage(slug: string): Promise<Page | undefined> {
-  const payload = await payloadClient()
+  const payload = await getPayloadClient('getStorefrontPage')
   const result = await auditPayloadResult({
     operation: 'storefront-page',
     collection: 'pages',
@@ -75,7 +66,7 @@ export const getStorefrontPage = cache(async (slug: string): Promise<Page | unde
 })
 
 async function readStorefrontPosts(): Promise<StorefrontPostSummary[]> {
-  const payload = await payloadClient()
+  const payload = await getPayloadClient('getStorefrontPosts')
   const result = await auditPayloadResult({
     operation: 'storefront-posts',
     collection: 'posts',
@@ -103,7 +94,7 @@ const cachedStorefrontPosts = cachePublicReader('post-list', readStorefrontPosts
 export const getStorefrontPosts = cache(async (): Promise<StorefrontPostSummary[]> => cachedStorefrontPosts())
 
 async function readStorefrontPost(slug: string): Promise<Post | undefined> {
-  const payload = await payloadClient()
+  const payload = await getPayloadClient('getStorefrontPost')
   const result = await auditPayloadResult({
     operation: 'storefront-post-detail',
     collection: 'posts',

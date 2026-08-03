@@ -1,10 +1,10 @@
-import config from '@payload-config'
-import { commitTransaction, createLocalReq, getPayload, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
+import { commitTransaction, createLocalReq, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import { acquireAdvisoryLocks } from '@/lib/advisory-locks'
 import { isProductCSVStaff, isSameOriginAdminRequest } from '@/lib/admin-product-csv'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { OrderWorkflowError, validateOrderTransition } from '@/lib/order-workflow'
+import { getPayloadClient } from '@/lib/payload-client'
 import { readBoundedJson } from '@/lib/request-security'
 
 const schema = z.object({
@@ -26,7 +26,7 @@ export async function POST(
 ) {
   if (!isSameOriginAdminRequest(request)) return Response.json({ error: 'Invalid request origin.' }, { status: 403 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('admin-order-workflow')
   const { user } = await payload.auth({ headers: request.headers })
   if (!user) return Response.json({ error: 'Authentication required.' }, { status: 401 })
   if (!isProductCSVStaff(user)) return Response.json({ error: 'Staff access required.' }, { status: 403 })

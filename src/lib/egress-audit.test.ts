@@ -38,4 +38,19 @@ describe('egress audit instrumentation', () => {
     expect(getEgressAuditSnapshot().totalOperations).toBe(0)
     expect(console.info).not.toHaveBeenCalled()
   })
+
+  it('logs a safe query diagnostic and rethrows the original error', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = new Error('query failed for password=do-not-log')
+
+    await expect(auditPayloadResult({
+      operation: 'failed-read',
+      collection: 'products',
+      caller: 'test-reader',
+      route: '/',
+    }, async () => { throw error })).rejects.toBe(error)
+
+    expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('payload-query-failed'))
+    expect(String(errorLog.mock.calls[0]?.[0])).not.toContain('do-not-log')
+  })
 })

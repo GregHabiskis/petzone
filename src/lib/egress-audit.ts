@@ -1,3 +1,5 @@
+import { logPayloadDiagnostic } from './payload-diagnostics'
+
 export type EgressAuditCacheStatus = 'uncached' | 'cached' | 'unknown'
 
 export type EgressAuditMeta = {
@@ -71,18 +73,23 @@ function record(event: EgressAuditEvent): void {
 }
 
 export async function auditPayloadResult<T>(meta: EgressAuditMeta, operation: () => Promise<T>): Promise<T> {
-  if (!isEgressAuditEnabled()) return operation()
-
   const started = performance.now()
-  const result = await operation()
-  record({
-    ...meta,
-    cacheStatus: meta.cacheStatus ?? 'uncached',
-    documents: documentCount(result),
-    serializedApplicationResultBytes: serializedResultBytes(result),
-    durationMs: Math.max(0, Math.round((performance.now() - started) * 100) / 100),
-  })
-  return result
+  try {
+    const result = await operation()
+    if (isEgressAuditEnabled()) {
+      record({
+        ...meta,
+        cacheStatus: meta.cacheStatus ?? 'uncached',
+        documents: documentCount(result),
+        serializedApplicationResultBytes: serializedResultBytes(result),
+        durationMs: Math.max(0, Math.round((performance.now() - started) * 100) / 100),
+      })
+    }
+    return result
+  } catch (error) {
+    logPayloadDiagnostic({ event: 'payload-query-failed', ...meta }, error)
+    throw error
+  }
 }
 
 export function resetEgressAudit(): void {

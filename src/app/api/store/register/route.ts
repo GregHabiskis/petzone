@@ -1,6 +1,5 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
 import { z } from 'zod'
+import { getPayloadClient } from '@/lib/payload-client'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { getClientIp, isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await readBoundedJson(request))
   if (!parsed.success) return Response.json({ error: 'Please check the highlighted fields.', issues: parsed.error.flatten().fieldErrors }, { status: 400 })
 
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('store-register')
   const phone = normalizePhone(parsed.data.phone)
   const existing = await payload.find({ collection: 'customers', where: { phone: { equals: phone } }, limit: 1, overrideAccess: true })
   if (existing.totalDocs) return Response.json({ error: 'An account already exists for this phone number.' }, { status: 409 })

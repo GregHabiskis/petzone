@@ -1,5 +1,3 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
 import {
   buildProductCSVImportPlan,
   commitProductCSVImport,
@@ -7,6 +5,7 @@ import {
   isSameOriginAdminRequest,
   productCSVCommitError,
 } from '@/lib/admin-product-csv'
+import { getPayloadClient } from '@/lib/payload-client'
 import { PRODUCT_CSV_MAX_BYTES, serializeProductCSVErrors } from '@/lib/product-csv'
 
 const CSV_MIME_TYPES = new Set(['text/csv', 'application/csv', 'application/vnd.ms-excel'])
@@ -20,7 +19,7 @@ function errorResponse(error: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  const payload = await getPayload({ config })
+  const payload = await getPayloadClient('admin-products-import')
   const { user } = await payload.auth({ headers: request.headers })
   if (!user) return errorResponse('Authentication required.', 401)
   if (!isProductCSVStaff(user)) return errorResponse('Staff access required.', 403)
