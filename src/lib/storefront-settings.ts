@@ -53,18 +53,6 @@ const SETTINGS_SELECT = {
   defaultSeo: { title: true, description: true, image: true },
 } as const
 
-const PUBLIC_MEDIA_POPULATE = {
-  media: {
-    url: true,
-    thumbnailURL: true,
-    alt: true,
-    sizes: {
-      thumbnail: { url: true },
-      card: { url: true },
-      hero: { url: true },
-    },
-  },
-} as const
 
 async function readStorefrontSettings(): Promise<StorefrontSettings> {
   const [{ getPayload }, { default: config }] = await Promise.all([
@@ -82,7 +70,6 @@ async function readStorefrontSettings(): Promise<StorefrontSettings> {
     depth: 1,
     overrideAccess: false,
     select: SETTINGS_SELECT,
-    populate: PUBLIC_MEDIA_POPULATE,
   })) as SiteSetting & {
     footerSettings?: {
       tagline?: string | null

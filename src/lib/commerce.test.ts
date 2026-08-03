@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addCartItem, bKashFee, cartTotal, checkoutTotal, filterProducts, normalizeCatalogFilters, recommendCartProducts, shippingQuote, type CartItem, type Product } from './commerce'
+import { addCartItem, bKashFee, cartTotal, checkoutTotal, filterProducts, normalizeCatalogFilters, productPriceRange, recommendCartProducts, shippingQuote, type CartItem, type Product } from './commerce'
 
 const product: Product = { id: 'royal-canin', slug: 'royal-canin', name: 'Royal Canin', brand: 'Royal Canin', category: 'Cat', price: 2850, weightGrams: 1000, image: '/media/royal-canin-cat-food.jpg', inStock: true }
 
@@ -83,5 +83,29 @@ describe('commerce', () => {
     expect(bKashFee(1000)).toBe(18.5)
     expect(checkoutTotal(1000, 50, 'bkash')).toBe(1069.43)
     expect(checkoutTotal(1000, 50, 'cash_on_delivery')).toBe(1050)
+  })
+
+  it('returns a min/max price range from variant prices', () => {
+    expect(productPriceRange({
+      ...product,
+      variants: [
+        { id: 'a', name: '1kg', sku: 'A', price: 2150, weightGrams: 1000, stock: 2, inStock: true },
+        { id: 'b', name: '3kg', sku: 'B', price: 3500, weightGrams: 3000, stock: 2, inStock: true },
+      ],
+    })).toEqual({ min: 2150, max: 3500 })
+  })
+
+  it('collapses equal variant prices to a single value', () => {
+    expect(productPriceRange({
+      ...product,
+      variants: [
+        { id: 'a', name: '1kg', sku: 'A', price: 2150, weightGrams: 1000, stock: 2, inStock: true },
+        { id: 'b', name: '3kg', sku: 'B', price: 2150, weightGrams: 3000, stock: 2, inStock: true },
+      ],
+    })).toEqual({ min: 2150, max: 2150 })
+  })
+
+  it('has no range for simple products without variants', () => {
+    expect(productPriceRange(product)).toBeUndefined()
   })
 })

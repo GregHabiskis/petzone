@@ -37,20 +37,6 @@ const POST_DETAIL_SELECT = {
   updatedAt: true,
 } as const
 
-const PUBLIC_MEDIA_POPULATE = {
-  media: {
-    alt: true,
-    url: true,
-    thumbnailURL: true,
-    width: true,
-    height: true,
-    sizes: {
-      thumbnail: { url: true },
-      card: { url: true },
-      hero: { url: true },
-    },
-  },
-} as const
 
 async function payloadClient() {
   const [{ getPayload }, { default: config }] = await Promise.all([
@@ -76,7 +62,6 @@ async function readStorefrontPage(slug: string): Promise<Page | undefined> {
     pagination: false,
     overrideAccess: false,
     select: PAGE_SELECT,
-    populate: PUBLIC_MEDIA_POPULATE,
   }))
   return result.docs[0] as Page | undefined
 }
@@ -106,7 +91,6 @@ async function readStorefrontPosts(): Promise<StorefrontPostSummary[]> {
     overrideAccess: false,
     sort: '-publishedAt',
     select: POST_LIST_SELECT,
-    populate: PUBLIC_MEDIA_POPULATE,
   }))
   return result.docs as unknown as StorefrontPostSummary[]
 }
@@ -134,7 +118,6 @@ async function readStorefrontPost(slug: string): Promise<Post | undefined> {
     pagination: false,
     overrideAccess: false,
     select: POST_DETAIL_SELECT,
-    populate: PUBLIC_MEDIA_POPULATE,
   }))
   return result.docs[0] as Post | undefined
 }

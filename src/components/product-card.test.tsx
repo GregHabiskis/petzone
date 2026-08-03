@@ -15,4 +15,29 @@ describe('ProductCard', () => {
     render(<ProductCard product={product} />)
     expect(screen.getByRole('button', { name: /add to cart/i }).parentElement).toHaveClass('card-actions')
   })
+
+  it('shows a price range for variable products with differing variant prices', () => {
+    const variable: Product = {
+      ...product,
+      variants: [
+        { id: 'a', name: '1kg', sku: 'A', price: 2150, weightGrams: 1000, stock: 2, inStock: true },
+        { id: 'b', name: '3kg', sku: 'B', price: 3500, weightGrams: 3000, stock: 2, inStock: true },
+      ],
+    }
+    render(<ProductCard product={variable} />)
+    expect(screen.getByText('৳ 2,150 – ৳ 3,500')).toBeInTheDocument()
+  })
+
+  it('shows a single price when every variant costs the same', () => {
+    const variable: Product = {
+      ...product,
+      price: 2150,
+      variants: [
+        { id: 'a', name: '1kg', sku: 'A', price: 2150, weightGrams: 1000, stock: 2, inStock: true },
+        { id: 'b', name: '3kg', sku: 'B', price: 2150, weightGrams: 3000, stock: 2, inStock: true },
+      ],
+    }
+    render(<ProductCard product={variable} />)
+    expect(screen.getByText('৳ 2,150')).toBeInTheDocument()
+  })
 })

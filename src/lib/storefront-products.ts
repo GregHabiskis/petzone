@@ -57,17 +57,6 @@ const PRODUCT_DETAIL_SELECT = {
   seo: true,
 } as const
 
-const CATALOG_RELATION_POPULATE = {
-  brands: { name: true },
-  categories: { name: true },
-  media: {
-    url: true,
-    sizes: {
-      card: { url: true },
-    },
-  },
-} as const
-
 const CATALOG_FACET_SELECT = {
   name: true,
   slug: true,
@@ -80,11 +69,6 @@ const CATALOG_FACET_SELECT = {
   featuredOrder: true,
 } as const
 
-const CATALOG_FACET_RELATION_POPULATE = {
-  brands: { name: true },
-  categories: { name: true },
-} as const
-
 const SEARCH_SELECT = {
   name: true,
   slug: true,
@@ -93,22 +77,6 @@ const SEARCH_SELECT = {
   petTypes: true,
   price: true,
   images: true,
-} as const
-
-const DETAIL_RELATION_POPULATE = {
-  brands: { name: true },
-  categories: { name: true },
-  media: {
-    alt: true,
-    url: true,
-    thumbnailURL: true,
-    width: true,
-    height: true,
-    sizes: {
-      thumbnail: { url: true },
-      card: { url: true },
-    },
-  },
 } as const
 
 export type StorefrontSearchProduct = {
@@ -318,7 +286,6 @@ async function readStorefrontProducts(): Promise<Product[]> {
     overrideAccess: false,
     sort: 'name',
     select: CATALOG_SELECT,
-    populate: CATALOG_RELATION_POPULATE,
   }))
   return result.docs.map((document) => mapStorefrontProduct(document as PayloadProduct))
 }
@@ -351,7 +318,6 @@ async function readStorefrontCatalogFacets(): Promise<StorefrontCatalogFacet[]> 
     overrideAccess: false,
     sort: 'name',
     select: CATALOG_FACET_SELECT,
-    populate: CATALOG_FACET_RELATION_POPULATE,
   }))
   return result.docs.map((document) => mapStorefrontCatalogFacet(document as PayloadProduct))
 }
@@ -398,7 +364,6 @@ async function readStorefrontCardProducts(ids: string[], caller: string): Promis
     overrideAccess: false,
     sort: 'name',
     select: CATALOG_SELECT,
-    populate: CATALOG_RELATION_POPULATE,
   }))
   const productsByID = new Map(result.docs.map((document) => {
     const product = mapStorefrontProduct(document as PayloadProduct)
@@ -466,7 +431,6 @@ export async function searchStorefrontProducts(query: string): Promise<Storefron
     overrideAccess: false,
     sort: 'name',
     select: SEARCH_SELECT,
-    populate: CATALOG_RELATION_POPULATE,
   }))
   return result.docs.map((document) => mapStorefrontSearchProduct(document as PayloadProduct))
 }
@@ -584,7 +548,6 @@ export async function getStorefrontCartRecommendationCandidates(productIDs: stri
     overrideAccess: false,
     sort: 'name',
     select: CATALOG_SELECT,
-    populate: CATALOG_RELATION_POPULATE,
   }))
   return result.docs
     .map((document) => mapStorefrontProduct(document as PayloadProduct))
@@ -611,7 +574,6 @@ async function readStorefrontProductDocument(slug: string): Promise<PayloadProdu
     pagination: false,
     overrideAccess: false,
     select: PRODUCT_DETAIL_SELECT,
-    populate: DETAIL_RELATION_POPULATE,
   }))
   return result.docs[0] as PayloadProduct | undefined
 }
@@ -705,7 +667,6 @@ async function readStorefrontRelatedProducts(query: RelatedProductsQuery): Promi
     overrideAccess: false,
     sort: 'name',
     select: CATALOG_SELECT,
-    populate: CATALOG_RELATION_POPULATE,
   }))
   return result.docs.map((document) => mapStorefrontProduct(document as PayloadProduct))
 }

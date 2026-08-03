@@ -127,7 +127,7 @@ p { max-width: 68ch; margin-bottom: 1em; }
 .cart-upsells { padding-top: clamp(56px,7vw,84px); }
 .coupon-control { display: grid; gap: 8px; margin: 22px 0; padding: 18px 0; border-block: 1px solid var(--border); }.coupon-control > label { font-size: 13px; font-weight: 700; }.coupon-control > div { display: grid; grid-template-columns: 1fr auto; gap: 8px; }.coupon-control input { min-width: 0; min-height: 46px; padding: 8px 12px; border: 1px solid #C7D4D7; border-radius: 8px; background: var(--surface); color: var(--fg); text-transform: uppercase; }.coupon-control button { min-height: 46px; padding: 0 16px; border-radius: 999px; font-weight: 700; }.coupon-success { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 0; color: var(--success); }.coupon-success button { min-height: 44px; }.coupon-discount { color: var(--success); }.empty-cart-help a { color: var(--accent); font-weight: 700; text-decoration: underline; }
 .form-card { display: flex; flex-direction: column; gap: 16px; }
-.card-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin-top: 24px; }
 .product-card { display: flex; flex-direction: column; }
 .product-body { display: flex; flex: 1; flex-direction: column; }
 .product-body .card-actions { margin-top: auto; padding-top: 20px; }

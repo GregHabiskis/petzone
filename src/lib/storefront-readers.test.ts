@@ -68,11 +68,8 @@ describe('public Payload reader query shapes', () => {
       weightGrams: true,
       stock: true,
     })
-    expect(query.populate).toEqual(expect.objectContaining({
-      brands: { name: true },
-      categories: { name: true },
-      media: expect.objectContaining({ url: true, sizes: { card: { url: true } } }),
-    }))
+    expect(query.populate).toBeUndefined()
+    expect(query.select.images).toBe(true)
   })
 
   it('fetches only the requested server-filtered card page', async () => {
@@ -90,7 +87,8 @@ describe('public Payload reader query shapes', () => {
     const productQueries = mocks.find.mock.calls.map(([query]) => query).filter((query) => query.collection === 'products')
     expect(result.products).toHaveLength(1)
     expect(productQueries).toHaveLength(2)
-    expect(productQueries[0]).toMatchObject({ depth: 1, limit: 1000, pagination: false, where: { status: { equals: 'active' } }, populate: { brands: { name: true }, categories: { name: true } } })
+    expect(productQueries[0]).toMatchObject({ depth: 1, limit: 1000, pagination: false, where: { status: { equals: 'active' } } })
+    expect(productQueries[0].populate).toBeUndefined()
     expect(productQueries[0].select).not.toHaveProperty('images')
     expect(productQueries[0].select).not.toHaveProperty('variants')
     expect(productQueries[1]).toMatchObject({ depth: 1, limit: 1, pagination: false, where: { and: [{ status: { equals: 'active' } }, { id: { in: ['7'] } }] } })

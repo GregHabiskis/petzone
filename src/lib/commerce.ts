@@ -97,6 +97,14 @@ export function productVariantLabel(variant: ProductVariant): string {
   return options.length ? options.join(' · ') : `${variant.name} · ${variant.sku}`
 }
 
+export type ProductPriceRange = { min: number; max: number }
+
+export function productPriceRange(product: Product): ProductPriceRange | undefined {
+  const prices = (product.variants ?? []).map((variant) => variant.price).filter(Number.isFinite)
+  if (prices.length) return { min: Math.min(...prices), max: Math.max(...prices) }
+  return undefined
+}
+
 export function addCartItem(items: CartItem[], product: Product, variant?: ProductVariant): CartItem[] {
   if (product.variants?.length && !variant) return items
   const key = cartLineKey(product.id, variant?.id)
