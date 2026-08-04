@@ -20,7 +20,8 @@
     "payload:seed": "tsx --env-file=.env.local scripts/seed-catalog.ts",
     "payload:import-woocommerce": "tsx --env-file=.env.local scripts/import-woocommerce.ts",
     "audit:egress": "node scripts/audit-egress.mjs",
-    "smoke:routes": "node scripts/smoke-routes.mjs"
+    "smoke:routes": "node scripts/smoke-routes.mjs",
+    "test:supabase": "node --env-file-if-exists=.env.local scripts/test-supabase.mjs"
   },
   "dependencies": {
     "@next/env": "16.2.10",
@@ -28,6 +29,7 @@
     "@payloadcms/next": "^3.86.0",
     "@payloadcms/richtext-lexical": "^3.86.0",
     "@payloadcms/storage-s3": "^3.86.0",
+    "@supabase/supabase-js": "^2.0.0",
     "csv-parse": "^6.2.1",
     "jose": "^5.10.0",
     "lucide-react": "^1.25.0",
@@ -35,6 +37,7 @@
     "payload": "^3.86.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "server-only": "0.0.1",
     "sharp": "^0.32.6",
     "zod": "^4.4.3"
   },

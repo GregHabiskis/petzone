@@ -18,6 +18,7 @@ import * as migration_20260727_081322_harden_payload_database_access from './202
 import * as migration_20260727_000000_remove_localization_complete_phase_2 from './20260727_000000_remove_localization_complete_phase_2';
 import * as migration_20260731_130000_protect_last_admin from './20260731_130000_protect_last_admin';
 import * as migration_20260731_140000_add_order_workflow_events from './20260731_140000_add_order_workflow_events';
+import * as migration_20260804_000000_grant_categories_service_role_select from './20260804_000000_grant_categories_service_role_select';
 
 export const migrations = [
   {
@@ -119,5 +120,10 @@ export const migrations = [
     up: migration_20260731_140000_add_order_workflow_events.up,
     down: migration_20260731_140000_add_order_workflow_events.down,
     name: '20260731_140000_add_order_workflow_events'
+  },
+  {
+    up: migration_20260804_000000_grant_categories_service_role_select.up,
+    down: migration_20260804_000000_grant_categories_service_role_select.down,
+    name: '20260804_000000_grant_categories_service_role_select'
   },
 ];

@@ -17,6 +17,15 @@ The database Session Pooler URI and Supabase Storage S3 credentials are configur
 
 Payload uses Supabase Storage's S3-compatible API with endpoint, region, bucket, and access-key configured in env vars.
 
+## Hostinger Data API client
+
+- `SUPABASE_URL` is the project URL: `https://sqwmabfgiofwtzbylmlg.supabase.co`.
+- `SUPABASE_API_KEY` must be a new Supabase secret key beginning with `sb_secret_`.
+- Configure both variables as server-only Hostinger environment variables; never use a `NEXT_PUBLIC_` prefix.
+- The additional client reads only `public.categories.id` for its connection test.
+- Migration `20260804_000000_grant_categories_service_role_select` grants `SELECT` only to `service_role` on `public.categories`; `anon` and `authenticated` remain denied.
+- Run `pnpm test:supabase` after configuring valid server-side credentials.
+
 ## Migration status
 
 Payload migration `20260721_180500` was applied successfully to Supabase project `sqwmabfgiofwtzbylmlg` as batch 1. The generated schema contains the Payload collections, localized tables, authentication sessions, orders, appointments, globals, and migration metadata.
