@@ -112,6 +112,32 @@ describe('CheckoutForm coupons', () => {
     expect(clearCart).not.toHaveBeenCalled()
   })
 
+  it('renders server field issues, focuses the first invalid field, and clears valid corrections', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        error: 'Please check your checkout details.',
+        issues: {
+          firstName: ['First name is required.'],
+          phone: ['Enter a valid phone number.'],
+        },
+      }),
+    }))
+    render(<CheckoutForm customer={customer} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Place order/ }))
+
+    await screen.findByText('First name is required.')
+    expect(screen.getByLabelText('First name')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First name')))
+
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Gregory' } })
+    expect(screen.queryByText('First name is required.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('First name')).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('does not send duplicate requests when submit is triggered twice', async () => {
     let resolveResponse!: (response: { ok: boolean; json: () => Promise<{ orderNumber: string; total: number }> }) => void
     const response = new Promise<{ ok: boolean; json: () => Promise<{ orderNumber: string; total: number }> }>((resolve) => { resolveResponse = resolve })

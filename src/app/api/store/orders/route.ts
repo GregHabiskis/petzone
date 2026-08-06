@@ -39,6 +39,29 @@ const schema = z.object({
   }
 })
 
+type CheckoutFieldErrors = Record<string, string[]>
+
+function checkoutFieldErrors(issues: z.ZodIssue[]): CheckoutFieldErrors {
+  const fieldErrors: CheckoutFieldErrors = {}
+  for (const issue of issues) {
+    const path = issue.path.map(String)
+    const field = path[0] === 'contact' && path[1]
+      ? path[1]
+      : path[0] === 'shippingMethod'
+        ? 'shipping'
+        : path[0] === 'paymentMethod'
+          ? 'payment'
+          : path[0] === 'bkashNumber' || path[0] === 'bkashTransactionId' || path[0] === 'note'
+            ? path[0]
+            : 'form'
+    const message = issue.message || 'Please check this value.'
+    const messages = fieldErrors[field] ?? []
+    if (!messages.includes(message)) messages.push(message)
+    fieldErrors[field] = messages
+  }
+  return fieldErrors
+}
+
 /** Business-rule rejections (stock, coupon, payment replay) surface as 400s. */
 class OrderRejected extends Error {}
 
@@ -246,7 +269,7 @@ export async function POST(request: Request) {
       requestId,
       fields,
     }, new Error('Checkout validation failed'))
-    return Response.json({ error: 'Please check your checkout details.', issues: parsed.error.flatten().fieldErrors, requestId }, { status: 400, headers: { 'x-request-id': requestId } })
+    return Response.json({ error: 'Please check your checkout details.', issues: checkoutFieldErrors(parsed.error.issues), requestId }, { status: 400, headers: { 'x-request-id': requestId } })
   }
 
   const couponCode = parsed.data.couponCode ? normalizeCouponCode(parsed.data.couponCode) : undefined

@@ -8,6 +8,26 @@ import { calculateDiscountedTotals } from '@/lib/coupons'
 import { analyticsItem, trackEcommerceEvent } from '@/lib/tracking'
 
 type Customer = { firstName: string; lastName: string; phone: string; email?: string | null; streetAddress: string; city: string; postalCode: string }
+type FieldErrors = Record<string, string[]>
+type TextFieldChangeEvent = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+
+const CHECKOUT_FIELD_ORDER = [
+  'firstName',
+  'lastName',
+  'streetAddress',
+  'city',
+  'postalCode',
+  'phone',
+  'email',
+  'shipping',
+  'payment',
+  'bkashNumber',
+  'bkashTransactionId',
+  'note',
+  'form',
+]
+
+const phonePattern = /^(?:\+?88)?01[3-9]\d{8}$/
 
 function formString(form: FormData, name: string): string | undefined {
   const value = form.get(name)
@@ -22,12 +42,49 @@ function responseError(body: unknown): string {
   return 'Could not place your order. Please try again.'
 }
 
+function normalizeFieldErrors(value: unknown): FieldErrors {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value).flatMap(([name, messages]) => {
+    const values = Array.isArray(messages)
+      ? messages.filter((message): message is string => typeof message === 'string' && message.length > 0)
+      : typeof messages === 'string' && messages.length > 0 ? [messages] : []
+    return values.length ? [[name, [...new Set(values)]]] : []
+  }))
+}
+
+function isValidFieldValue(name: string, value: string): boolean {
+  const trimmed = value.trim()
+  switch (name) {
+    case 'firstName':
+    case 'lastName':
+      return trimmed.length >= 1 && trimmed.length <= 80
+    case 'streetAddress':
+      return trimmed.length >= 4 && trimmed.length <= 500
+    case 'city':
+      return trimmed.length >= 2 && trimmed.length <= 100
+    case 'postalCode':
+      return trimmed.length >= 3 && trimmed.length <= 12
+    case 'phone':
+    case 'bkashNumber':
+      return phonePattern.test(trimmed)
+    case 'email':
+      return trimmed.length === 0 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
+    case 'bkashTransactionId':
+      return trimmed.length >= 4 && trimmed.length <= 64
+    case 'note':
+      return trimmed.length <= 1000
+    default:
+      return true
+  }
+}
+
 export function CheckoutForm({ customer }: { customer: Customer }) {
   const { cart, clearCart } = useStore()
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('home_delivery')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bkash')
   const [result, setResult] = useState<{ orderNumber: string } | null>(null)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [pending, setPending] = useState(false)
   const [couponInput, setCouponInput] = useState('')
   const [couponPending, setCouponPending] = useState(false)
@@ -44,6 +101,7 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   const total = totals.total
   const checkoutTracked = useRef(false)
   const submitting = useRef(false)
+  const focusInvalid = useRef(false)
 
   useEffect(() => {
     if (!cart.length || checkoutTracked.current) return
@@ -51,7 +109,58 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
     trackEcommerceEvent({ name: 'begin_checkout', currency: 'BDT', value: subtotal, items: cart.map(analyticsItem) })
   }, [cart, subtotal])
 
+  useEffect(() => {
+    if (!focusInvalid.current) return
+    focusInvalid.current = false
+    const firstInvalid = CHECKOUT_FIELD_ORDER.find((name) => fieldErrors[name]?.length)
+    if (!firstInvalid || typeof document === 'undefined') return
+    const target = firstInvalid === 'shipping' || firstInvalid === 'payment'
+      ? document.querySelector<HTMLInputElement>(`input[name="${firstInvalid}"]`)
+      : document.getElementById(firstInvalid)
+    if (!(target instanceof HTMLElement)) return
+    target.focus()
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    target.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+  }, [fieldErrors])
+
   if (result) return <section className="section shell"><div className="status-message order-success"><h1>Order received.</h1><p>Your order number is <strong>{result.orderNumber}</strong>. Track it from your protected order history.</p><Link className="primary-button" href="/orders">View my orders</Link></div></section>
+
+  function fieldError(name: string): string | undefined {
+    return fieldErrors[name]?.[0]
+  }
+
+  function handleFieldChange(name: string, event: TextFieldChangeEvent) {
+    if (!isValidFieldValue(name, event.currentTarget.value)) return
+    setFieldErrors((current) => {
+      if (!current[name]) return current
+      const next = { ...current }
+      delete next[name]
+      return next
+    })
+  }
+
+  function chooseShipping(method: ShippingMethod) {
+    setShippingMethod(method)
+    setFieldErrors((current) => {
+      if (!current.shipping) return current
+      const next = { ...current }
+      delete next.shipping
+      return next
+    })
+  }
+
+  function choosePayment(method: PaymentMethod) {
+    setPaymentMethod(method)
+    setFieldErrors((current) => {
+      const next = { ...current }
+      delete next.payment
+      if (method === 'cash_on_delivery') {
+        delete next.bkashNumber
+        delete next.bkashTransactionId
+      }
+      return next
+    })
+  }
 
   async function applyCoupon() {
     if (!couponInput.trim() || !cart.length) return
@@ -112,6 +221,9 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
         body = null
       }
       if (!response.ok) {
+        const issues = normalizeFieldErrors(body && typeof body === 'object' ? (body as { issues?: unknown }).issues : undefined)
+        setFieldErrors(issues)
+        if (Object.keys(issues).some((name) => name !== 'form')) focusInvalid.current = true
         setError(responseError(body))
         return
       }
@@ -132,14 +244,45 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
     }
   }
 
-  return <section className="section shell"><form className="checkout-grid" onSubmit={submit} data-od-id="authenticated-checkout-form"><div className="form-card"><h2>Delivery details</h2><div className="two-col"><div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" defaultValue={customer.firstName} required /></div><div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" defaultValue={customer.lastName} required /></div></div><div className="field"><label htmlFor="streetAddress">Street address</label><textarea id="streetAddress" name="streetAddress" defaultValue={customer.streetAddress} required /></div><div className="two-col"><div className="field"><label htmlFor="city">City</label><input id="city" name="city" defaultValue={customer.city} required /></div><div className="field"><label htmlFor="postalCode">Postal code</label><input id="postalCode" name="postalCode" defaultValue={customer.postalCode} required /></div></div><div className="two-col"><div className="field"><label htmlFor="phone">Phone</label><input id="phone" name="phone" type="tel" defaultValue={customer.phone} required /></div><div className="field"><label htmlFor="email">Email <span>(optional)</span></label><input id="email" name="email" type="email" defaultValue={customer.email || ''} /></div></div>
+  const shippingError = fieldError('shipping')
+  const paymentError = fieldError('payment')
 
-  <h2>Shipping</h2><label className="payment-option"><input type="radio" name="shipping" checked={shippingMethod === 'home_delivery'} onChange={() => setShippingMethod('home_delivery')} /> Home Delivery — calculated by total cart weight</label><label className="payment-option"><input type="radio" name="shipping" checked={shippingMethod === 'local_pickup'} onChange={() => setShippingMethod('local_pickup')} /> Local pickup — free</label>
+  return <section className="section shell"><form className="checkout-grid" noValidate onSubmit={submit} data-od-id="authenticated-checkout-form"><div className="form-card">
+    <h2>Delivery details</h2>
+    <div className="two-col">
+      <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" defaultValue={customer.firstName} required aria-invalid={Boolean(fieldError('firstName'))} aria-describedby={fieldError('firstName') ? 'firstName-error' : undefined} onChange={(event) => handleFieldChange('firstName', event)} />{fieldError('firstName') && <span id="firstName-error" className="field-error">{fieldError('firstName')}</span>}</div>
+      <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" defaultValue={customer.lastName} required aria-invalid={Boolean(fieldError('lastName'))} aria-describedby={fieldError('lastName') ? 'lastName-error' : undefined} onChange={(event) => handleFieldChange('lastName', event)} />{fieldError('lastName') && <span id="lastName-error" className="field-error">{fieldError('lastName')}</span>}</div>
+    </div>
+    <div className="field"><label htmlFor="streetAddress">Street address</label><textarea id="streetAddress" name="streetAddress" defaultValue={customer.streetAddress} required aria-invalid={Boolean(fieldError('streetAddress'))} aria-describedby={fieldError('streetAddress') ? 'streetAddress-error' : undefined} onChange={(event) => handleFieldChange('streetAddress', event)} />{fieldError('streetAddress') && <span id="streetAddress-error" className="field-error">{fieldError('streetAddress')}</span>}</div>
+    <div className="two-col">
+      <div className="field"><label htmlFor="city">City</label><input id="city" name="city" defaultValue={customer.city} required aria-invalid={Boolean(fieldError('city'))} aria-describedby={fieldError('city') ? 'city-error' : undefined} onChange={(event) => handleFieldChange('city', event)} />{fieldError('city') && <span id="city-error" className="field-error">{fieldError('city')}</span>}</div>
+      <div className="field"><label htmlFor="postalCode">Postal code</label><input id="postalCode" name="postalCode" defaultValue={customer.postalCode} required aria-invalid={Boolean(fieldError('postalCode'))} aria-describedby={fieldError('postalCode') ? 'postalCode-error' : undefined} onChange={(event) => handleFieldChange('postalCode', event)} />{fieldError('postalCode') && <span id="postalCode-error" className="field-error">{fieldError('postalCode')}</span>}</div>
+    </div>
+    <div className="two-col">
+      <div className="field"><label htmlFor="phone">Phone</label><input id="phone" name="phone" type="tel" defaultValue={customer.phone} required aria-invalid={Boolean(fieldError('phone'))} aria-describedby={fieldError('phone') ? 'phone-error' : undefined} onChange={(event) => handleFieldChange('phone', event)} />{fieldError('phone') && <span id="phone-error" className="field-error">{fieldError('phone')}</span>}</div>
+      <div className="field"><label htmlFor="email">Email <span>(optional)</span></label><input id="email" name="email" type="email" defaultValue={customer.email || ''} aria-invalid={Boolean(fieldError('email'))} aria-describedby={fieldError('email') ? 'email-error' : undefined} onChange={(event) => handleFieldChange('email', event)} />{fieldError('email') && <span id="email-error" className="field-error">{fieldError('email')}</span>}</div>
+    </div>
 
-  <h2>Payment</h2><label className="payment-option"><input type="radio" name="payment" checked={paymentMethod === 'bkash'} onChange={() => setPaymentMethod('bkash')} /> bKash SEND MONEY — 1.85% fee</label><label className="payment-option"><input type="radio" name="payment" checked={paymentMethod === 'cash_on_delivery'} onChange={() => setPaymentMethod('cash_on_delivery')} /> Cash on Delivery</label>
-  {paymentMethod === 'bkash' && <div className="payment-details"><p>Send Money to <strong>+8801787-101001</strong>, including the 1.85% fee shown in your order summary.</p><div className="two-col"><div className="field"><label htmlFor="bkashNumber">Your bKash number</label><input id="bkashNumber" name="bkashNumber" type="tel" required /></div><div className="field"><label htmlFor="bkashTransactionId">bKash Transaction ID</label><input id="bkashTransactionId" name="bkashTransactionId" required /></div></div></div>}
-  <div className="field"><label htmlFor="note">Order note (optional)</label><textarea id="note" name="note" /></div>
-  <p className="consent-text">By placing an order on our website, you are agreeing with our <Link href="/terms-and-conditions" target="_blank">Terms & Conditions</Link> and <Link href="/privacy-policy" target="_blank">Privacy Policy</Link>.</p>
-  {error && <p className="form-error" role="alert">{error}</p>}</div>
+    <h2>Shipping</h2>
+    <div className={`checkout-choice-group${shippingError ? ' has-error' : ''}`} role="radiogroup" aria-label="Shipping method" aria-invalid={Boolean(shippingError)} aria-describedby={shippingError ? 'shipping-error' : undefined}>
+      <label className="payment-option"><input type="radio" name="shipping" value="home_delivery" checked={shippingMethod === 'home_delivery'} onChange={() => chooseShipping('home_delivery')} /> Home Delivery — calculated by total cart weight</label>
+      <label className="payment-option"><input type="radio" name="shipping" value="local_pickup" checked={shippingMethod === 'local_pickup'} onChange={() => chooseShipping('local_pickup')} /> Local pickup — free</label>
+    </div>
+    {shippingError && <span id="shipping-error" className="field-error">{shippingError}</span>}
+
+    <h2>Payment</h2>
+    <div className={`checkout-choice-group${paymentError ? ' has-error' : ''}`} role="radiogroup" aria-label="Payment method" aria-invalid={Boolean(paymentError)} aria-describedby={paymentError ? 'payment-error' : undefined}>
+      <label className="payment-option"><input type="radio" name="payment" value="bkash" checked={paymentMethod === 'bkash'} onChange={() => choosePayment('bkash')} /> bKash SEND MONEY — 1.85% fee</label>
+      <label className="payment-option"><input type="radio" name="payment" value="cash_on_delivery" checked={paymentMethod === 'cash_on_delivery'} onChange={() => choosePayment('cash_on_delivery')} /> Cash on Delivery</label>
+    </div>
+    {paymentError && <span id="payment-error" className="field-error">{paymentError}</span>}
+    {paymentMethod === 'bkash' && <div className="payment-details"><p>Send Money to <strong>+8801787-101001</strong>, including the 1.85% fee shown in your order summary.</p><div className="two-col">
+      <div className="field"><label htmlFor="bkashNumber">Your bKash number</label><input id="bkashNumber" name="bkashNumber" type="tel" required aria-invalid={Boolean(fieldError('bkashNumber'))} aria-describedby={fieldError('bkashNumber') ? 'bkashNumber-error' : undefined} onChange={(event) => handleFieldChange('bkashNumber', event)} />{fieldError('bkashNumber') && <span id="bkashNumber-error" className="field-error">{fieldError('bkashNumber')}</span>}</div>
+      <div className="field"><label htmlFor="bkashTransactionId">bKash Transaction ID</label><input id="bkashTransactionId" name="bkashTransactionId" required aria-invalid={Boolean(fieldError('bkashTransactionId'))} aria-describedby={fieldError('bkashTransactionId') ? 'bkashTransactionId-error' : undefined} onChange={(event) => handleFieldChange('bkashTransactionId', event)} />{fieldError('bkashTransactionId') && <span id="bkashTransactionId-error" className="field-error">{fieldError('bkashTransactionId')}</span>}</div>
+    </div></div>}
+    <div className="field"><label htmlFor="note">Order note (optional)</label><textarea id="note" name="note" aria-invalid={Boolean(fieldError('note'))} aria-describedby={fieldError('note') ? 'note-error' : undefined} onChange={(event) => handleFieldChange('note', event)} />{fieldError('note') && <span id="note-error" className="field-error">{fieldError('note')}</span>}</div>
+    <p className="consent-text">By placing an order on our website, you are agreeing with our <Link href="/terms-and-conditions" target="_blank">Terms & Conditions</Link> and <Link href="/privacy-policy" target="_blank">Privacy Policy</Link>.</p>
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </div>
   <aside className="summary-card"><h2>Your order</h2>{cart.map((item) => <div className="summary-line" key={item.product.id}><span>{item.product.name} × {item.quantity}</span><b>{formatBDT(item.product.price * item.quantity)}</b></div>)}<div className="coupon-control"><label htmlFor="couponCode">Coupon code</label><div><input id="couponCode" value={couponInput} onChange={(event) => setCouponInput(event.target.value)} disabled={Boolean(appliedCoupon) || !cart.length} /><button type="button" onClick={applyCoupon} disabled={couponPending || Boolean(appliedCoupon) || !couponInput.trim() || !cart.length}>{couponPending ? 'Applying…' : 'Apply coupon'}</button></div>{appliedCoupon && <p className="coupon-success" role="status"><strong>{appliedCoupon.code} applied</strong><button type="button" aria-label="Remove coupon" onClick={() => { setCoupon(null); setCouponInput(''); setCouponError('') }}>Remove</button></p>}{couponError && <p className="form-error" role="alert">{couponError}</p>}</div><div className="summary-line"><span>Weight</span><span>{(weight / 1000).toFixed(2)} kg</span></div>{appliedCoupon && <><div className="summary-line"><span>Subtotal</span><span>{formatBDT(subtotal)}</span></div><div className="summary-line coupon-discount"><span>Coupon discount</span><span>-{formatBDT(appliedCoupon.discount)}</span></div></>}<div className="summary-line"><span>{shipping.shippingClass}</span><span>{formatBDT(shipping.rate)}</span></div>{fee > 0 && <div className="summary-line"><span>bKash fee (1.85%)</span><span>{formatBDT(fee)}</span></div>}<div className="summary-line total"><span>Total</span><span>{formatBDT(total)}</span></div><button className="primary-button" disabled={!cart.length || pending}>{pending ? 'Placing order…' : `Place order · ${formatBDT(total)}`}</button>{!cart.length && <p className="empty-cart-help">Your cart is empty. <Link href="/shop">Return to shop</Link>.</p>}<p><small>Authenticated checkout · Delivery across Bangladesh</small></p></aside></form></section>
 }

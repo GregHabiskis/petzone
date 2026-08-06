@@ -249,6 +249,32 @@ describe('POST /api/store/orders', () => {
       expect(res.status).toBe(400)
     })
 
+    it('returns field-level issues for nested contact and payment values', async () => {
+      setupHappyPath()
+      const body = {
+        ...validBody,
+        contact: { ...validBody.contact, firstName: '', email: 'not-an-email' },
+        bkashNumber: 'invalid',
+      }
+
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(400)
+      expect(await res.json()).toMatchObject({
+        issues: {
+          firstName: expect.arrayContaining([expect.any(String)]),
+          email: expect.arrayContaining([expect.any(String)]),
+          bkashNumber: ['A valid bKash number is required.'],
+        },
+      })
+      expect(mocks.logPayloadDiagnostic).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'checkout-validation-failed',
+          fields: expect.arrayContaining(['contact.firstName', 'contact.email', 'bkashNumber']),
+        }),
+        expect.any(Error),
+      )
+    })
+
     it('rejects out-of-stock products', async () => {
       const p = setupHappyPath()
       p.find.mockImplementation(async (args: Record<string, unknown>) => {
