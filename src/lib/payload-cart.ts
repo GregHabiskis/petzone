@@ -16,6 +16,8 @@ type PayloadCartProduct = {
   variants?: Array<{ id?: string | null; name?: string | null; options?: unknown; sku?: string | null; price?: number | null; weightGrams?: number | null; stock?: number | null }> | null
 }
 
+export class PayloadCartUnavailableError extends Error {}
+
 export type PayloadCartLine = {
   product: PayloadCartProduct
   quantity: number
@@ -76,13 +78,13 @@ export async function resolvePayloadCart(
   return lines.map((line) => {
     const product = byIdentifier.get(line.productId)
     if (!product || ambiguous.has(line.productId) || product.status !== 'active') {
-      throw new Error(`Unavailable product: ${line.productId}`)
+      throw new PayloadCartUnavailableError(`Unavailable product: ${line.productId}`)
     }
     const variants = product.variants ?? []
     const variant = line.variantId ? variants.find((item) => item.id === line.variantId) : undefined
-    if (variants.length && (!variant || !variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null || (options.checkStock !== false && variant.stock < line.quantity))) throw new Error(`Unavailable product variant: ${line.productId}`)
-    if (!variants.length && line.variantId) throw new Error(`Unexpected product variant: ${line.productId}`)
-    if (!variant && options.checkStock !== false && product.stock < line.quantity) throw new Error(`Unavailable product: ${line.productId}`)
+    if (variants.length && (!variant || !variant.id || !variant.name || !variant.sku || variant.price == null || variant.weightGrams == null || variant.stock == null || (options.checkStock !== false && variant.stock < line.quantity))) throw new PayloadCartUnavailableError(`Unavailable product variant: ${line.productId}`)
+    if (!variants.length && line.variantId) throw new PayloadCartUnavailableError(`Unexpected product variant: ${line.productId}`)
+    if (!variant && options.checkStock !== false && product.stock < line.quantity) throw new PayloadCartUnavailableError(`Unavailable product: ${line.productId}`)
     const sku = variant?.sku ?? product.sku
     const price = variant?.price ?? product.price
     const weightGrams = variant?.weightGrams ?? product.weightGrams

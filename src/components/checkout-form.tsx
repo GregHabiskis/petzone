@@ -9,6 +9,19 @@ import { analyticsItem, trackEcommerceEvent } from '@/lib/tracking'
 
 type Customer = { firstName: string; lastName: string; phone: string; email?: string | null; streetAddress: string; city: string; postalCode: string }
 
+function formString(form: FormData, name: string): string | undefined {
+  const value = form.get(name)
+  return typeof value === 'string' ? value : undefined
+}
+
+function responseError(body: unknown): string {
+  if (body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string') {
+    const message = (body as { error: string }).error
+    if (message.length <= 240) return message
+  }
+  return 'Could not place your order. Please try again.'
+}
+
 export function CheckoutForm({ customer }: { customer: Customer }) {
   const { cart, clearCart } = useStore()
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('home_delivery')
@@ -30,6 +43,7 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   const fee = totals.fee
   const total = totals.total
   const checkoutTracked = useRef(false)
+  const submitting = useRef(false)
 
   useEffect(() => {
     if (!cart.length || checkoutTracked.current) return
@@ -62,26 +76,60 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current) return
+    submitting.current = true
     setPending(true)
     setError('')
     const form = new FormData(event.currentTarget)
-    const response = await fetch('/api/store/orders', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({
-        items: cart.map(({ product, variant, quantity }) => ({ productId: product.slug, ...(variant ? { variantId: variant.id } : {}), quantity })),
-        contact: { firstName: form.get('firstName'), lastName: form.get('lastName'), phone: form.get('phone'), email: form.get('email'), streetAddress: form.get('streetAddress'), city: form.get('city'), postalCode: form.get('postalCode') },
-        shippingMethod, paymentMethod, bkashNumber: form.get('bkashNumber'), bkashTransactionId: form.get('bkashTransactionId'),
-        termsAccepted: true, privacyAccepted: true, note: form.get('note'), couponCode: appliedCoupon?.code, idempotencyKey,
-      }),
-    })
-    const body = await response.json()
-    setPending(false)
-    if (!response.ok) return setError(body.error || 'Could not place the order.')
-    if (typeof body.orderNumber === 'string' && typeof body.total === 'number' && Number.isFinite(body.total)) {
-      trackEcommerceEvent({ name: 'purchase', transaction_id: body.orderNumber, currency: 'BDT', value: body.total, shipping: shipping.rate, items: cart.map(analyticsItem) })
+    try {
+      const response = await fetch('/api/store/orders', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({
+          items: cart.map(({ product, variant, quantity }) => ({ productId: product.slug, ...(variant ? { variantId: variant.id } : {}), quantity })),
+          contact: {
+            firstName: formString(form, 'firstName'),
+            lastName: formString(form, 'lastName'),
+            phone: formString(form, 'phone'),
+            email: formString(form, 'email') ?? '',
+            streetAddress: formString(form, 'streetAddress'),
+            city: formString(form, 'city'),
+            postalCode: formString(form, 'postalCode'),
+          },
+          shippingMethod,
+          paymentMethod,
+          ...(paymentMethod === 'bkash' ? { bkashNumber: formString(form, 'bkashNumber'), bkashTransactionId: formString(form, 'bkashTransactionId') } : {}),
+          termsAccepted: true,
+          privacyAccepted: true,
+          note: formString(form, 'note'),
+          couponCode: appliedCoupon?.code,
+          idempotencyKey,
+        }),
+      })
+      let body: unknown = null
+      try {
+        body = await response.json()
+      } catch {
+        body = null
+      }
+      if (!response.ok) {
+        setError(responseError(body))
+        return
+      }
+      if (!body || typeof body !== 'object' || typeof (body as { orderNumber?: unknown }).orderNumber !== 'string' || typeof (body as { total?: unknown }).total !== 'number' || !Number.isFinite((body as { total: number }).total)) {
+        setError('Could not place your order. Please try again.')
+        return
+      }
+      const orderNumber = (body as { orderNumber: string }).orderNumber
+      const authoritativeTotal = (body as { total: number }).total
+      trackEcommerceEvent({ name: 'purchase', transaction_id: orderNumber, currency: 'BDT', value: authoritativeTotal, shipping: shipping.rate, items: cart.map(analyticsItem) })
+      clearCart()
+      setResult({ orderNumber })
+    } catch {
+      setError('Could not place your order. Please try again.')
+    } finally {
+      submitting.current = false
+      setPending(false)
     }
-    clearCart()
-    setResult(body)
   }
 
   return <section className="section shell"><form className="checkout-grid" onSubmit={submit} data-od-id="authenticated-checkout-form"><div className="form-card"><h2>Delivery details</h2><div className="two-col"><div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" defaultValue={customer.firstName} required /></div><div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" defaultValue={customer.lastName} required /></div></div><div className="field"><label htmlFor="streetAddress">Street address</label><textarea id="streetAddress" name="streetAddress" defaultValue={customer.streetAddress} required /></div><div className="two-col"><div className="field"><label htmlFor="city">City</label><input id="city" name="city" defaultValue={customer.city} required /></div><div className="field"><label htmlFor="postalCode">Postal code</label><input id="postalCode" name="postalCode" defaultValue={customer.postalCode} required /></div></div><div className="two-col"><div className="field"><label htmlFor="phone">Phone</label><input id="phone" name="phone" type="tel" defaultValue={customer.phone} required /></div><div className="field"><label htmlFor="email">Email <span>(optional)</span></label><input id="email" name="email" type="email" defaultValue={customer.email || ''} /></div></div>

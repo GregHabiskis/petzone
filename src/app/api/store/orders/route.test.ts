@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   commitTransaction: vi.fn(async () => undefined),
   killTransaction: vi.fn(async () => undefined),
   acquireAdvisoryLocks: vi.fn(async () => undefined),
+  logPayloadDiagnostic: vi.fn(),
 }))
 
 vi.mock('@payload-config', () => ({ default: {} }))
@@ -31,6 +32,7 @@ vi.mock('@/lib/request-security', () => ({
 }))
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit, rateLimitResponse: vi.fn(() => new Response(null, { status: 429 })) }))
 vi.mock('@/lib/advisory-locks', () => ({ acquireAdvisoryLocks: mocks.acquireAdvisoryLocks }))
+vi.mock('@/lib/payload-diagnostics', () => ({ logPayloadDiagnostic: mocks.logPayloadDiagnostic }))
 
 import { POST } from './route'
 
@@ -250,7 +252,7 @@ describe('POST /api/store/orders', () => {
     it('rejects out-of-stock products', async () => {
       const p = setupHappyPath()
       p.find.mockImplementation(async (args: Record<string, unknown>) => {
-    const collection = args.collection as string
+        const collection = args.collection as string
         if (collection === 'products') return { docs: [{ ...activeProduct, stock: 0 }], totalDocs: 1 }
         return { docs: [], totalDocs: 0 }
       })
@@ -259,6 +261,23 @@ describe('POST /api/store/orders', () => {
       const body = await res.json()
       // The authoritative post-lock catalog rebuild rejects the line.
       expect(body.error).toBe('Your cart contains an unavailable product.')
+    })
+
+    it('returns a safe 500 and logs the original infrastructure failure stage', async () => {
+      const p = setupHappyPath()
+      p.find.mockImplementation(async (args: Record<string, unknown>) => {
+        if (args.collection === 'products') throw Object.assign(new Error('database unavailable'), { code: '53300' })
+        return { docs: [], totalDocs: 0 }
+      })
+
+      const res = await POST(makeRequest(validBody))
+
+      expect(res.status).toBe(500)
+      expect(await res.json()).toMatchObject({ error: 'Could not place your order. Please try again.', requestId: expect.any(String) })
+      expect(mocks.logPayloadDiagnostic).toHaveBeenCalledWith(
+        expect.objectContaining({ event: 'order-creation-failed', route: '/api/store/orders', stage: 'identity-cart', requestId: expect.any(String) }),
+        expect.objectContaining({ name: 'Error', message: 'database unavailable', code: '53300' }),
+      )
     })
 
     it('rejects reused bKash transaction IDs', async () => {
@@ -343,7 +362,7 @@ describe('POST /api/store/orders', () => {
         return { docs: [], totalDocs: 0 }
       })
 
-      const body = { ...validBody, paymentMethod: 'cash_on_delivery' as const, bkashNumber: undefined, bkashTransactionId: undefined }
+      const body = { ...validBody, paymentMethod: 'cash_on_delivery' as const, bkashNumber: null, bkashTransactionId: null }
       const res = await POST(makeRequest(body))
       expect(res.status).toBe(201)
     })

@@ -19,6 +19,7 @@ describe('CheckoutForm coupons', () => {
     cleanup()
     vi.restoreAllMocks()
     cart = [{ product, quantity: 1 }]
+    clearCart.mockClear()
     trackEcommerceEvent.mockClear()
   })
 
@@ -80,5 +81,52 @@ describe('CheckoutForm coupons', () => {
       shipping: 50,
       items: [{ item_id: 'client-cat-food', quantity: 1 }],
     })
+  })
+
+  it('omits unmounted bKash fields for cash on delivery', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ orderNumber: 'PZ-COD', total: 1_050 }) })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<CheckoutForm customer={customer} />)
+    fireEvent.click(screen.getByRole('radio', { name: /Cash on Delivery/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Place order/ }))
+
+    await screen.findByText('Order received.')
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>
+    expect(body.paymentMethod).toBe('cash_on_delivery')
+    expect(body).not.toHaveProperty('bkashNumber')
+    expect(body).not.toHaveProperty('bkashTransactionId')
+    expect(clearCart).toHaveBeenCalledOnce()
+  })
+
+  it('restores pending state and preserves the form and cart on server failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'Could not place your order. Please try again.' }) }))
+    render(<CheckoutForm customer={customer} />)
+    fireEvent.change(screen.getByLabelText('Your bKash number'), { target: { value: '01700000000' } })
+    fireEvent.change(screen.getByLabelText('bKash Transaction ID'), { target: { value: 'TX123' } })
+    fireEvent.click(screen.getByRole('button', { name: /Place order/ }))
+
+    await screen.findByRole('alert')
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not place your order. Please try again.')
+    expect(screen.getByLabelText('First name')).toHaveValue('Greg')
+    expect(screen.getByRole('button', { name: /Place order/ })).not.toBeDisabled()
+    expect(clearCart).not.toHaveBeenCalled()
+  })
+
+  it('does not send duplicate requests when submit is triggered twice', async () => {
+    let resolveResponse!: (response: { ok: boolean; json: () => Promise<{ orderNumber: string; total: number }> }) => void
+    const response = new Promise<{ ok: boolean; json: () => Promise<{ orderNumber: string; total: number }> }>((resolve) => { resolveResponse = resolve })
+    const fetchMock = vi.fn().mockReturnValue(response)
+    vi.stubGlobal('fetch', fetchMock)
+    render(<CheckoutForm customer={customer} />)
+    fireEvent.change(screen.getByLabelText('Your bKash number'), { target: { value: '01700000000' } })
+    fireEvent.change(screen.getByLabelText('bKash Transaction ID'), { target: { value: 'TX123' } })
+    const button = screen.getByRole('button', { name: /Place order/ })
+    fireEvent.click(button)
+    fireEvent.click(button)
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    resolveResponse({ ok: true, json: async () => ({ orderNumber: 'PZ-ONCE', total: 1_069.43 }) })
+    await screen.findByText('Order received.')
+    expect(clearCart).toHaveBeenCalledOnce()
   })
 })
