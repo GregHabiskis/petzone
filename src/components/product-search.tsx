@@ -13,42 +13,68 @@ type ProductSearchProps = {
 
 const DEBOUNCE_MS = 200
 const MAX_RESULTS = 5
+type RemoteStatus = 'idle' | 'loading' | 'success' | 'error'
 
 export function ProductSearch({ products }: ProductSearchProps) {
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [remoteResults, setRemoteResults] = useState<StorefrontSearchProduct[]>([])
   const [remoteQuery, setRemoteQuery] = useState('')
+  const [remoteStatus, setRemoteStatus] = useState<RemoteStatus>('idle')
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), DEBOUNCE_MS)
+    const timer = window.setTimeout(() => {
+      const nextQuery = query.trim()
+      setDebouncedQuery(nextQuery)
+      if (!products) {
+        setRemoteStatus(nextQuery.length >= 2 ? 'loading' : 'idle')
+        if (nextQuery.length < 2) {
+          setRemoteResults([])
+          setRemoteQuery('')
+        }
+      }
+    }, DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
-  }, [query])
+  }, [products, query])
 
   useEffect(() => {
-    if (products || debouncedQuery.length < 2) return
+    if (products) return
+    if (debouncedQuery.length < 2) {
+      return
+    }
 
     const controller = new AbortController()
     fetch(`/api/store/search?q=${encodeURIComponent(debouncedQuery)}`, {
       credentials: 'omit',
       signal: controller.signal,
     })
-      .then(async (response) => response.ok ? response.json() as Promise<{ products?: StorefrontSearchProduct[] }> : { products: [] })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Search request failed with status ${response.status}`)
+        const result = await response.json() as { products?: unknown }
+        if (!Array.isArray(result.products)) throw new Error('Search response was invalid')
+        return result as { products: StorefrontSearchProduct[] }
+      })
       .then((result) => {
         if (controller.signal.aborted) return
         setRemoteResults(Array.isArray(result.products) ? result.products : [])
         setRemoteQuery(debouncedQuery)
+        setRemoteStatus('success')
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setRemoteResults([])
+        setRemoteQuery(debouncedQuery)
+        setRemoteStatus('error')
+      })
     return () => controller.abort()
   }, [debouncedQuery, products])
 
   const results = useMemo(() => {
     if (debouncedQuery.length < 2) return []
-    if (!products) return remoteQuery === debouncedQuery ? remoteResults : []
+    if (!products) return remoteStatus === 'success' && remoteQuery === debouncedQuery ? remoteResults : []
     const needle = debouncedQuery.toLocaleLowerCase()
     return products.filter((product) => [
       product.name,
@@ -56,7 +82,7 @@ export function ProductSearch({ products }: ProductSearchProps) {
       product.category,
       ...(product.petTypes ?? []),
     ].some((value) => value.toLocaleLowerCase().includes(needle))).slice(0, MAX_RESULTS)
-  }, [debouncedQuery, products, remoteQuery, remoteResults])
+  }, [debouncedQuery, products, remoteQuery, remoteResults, remoteStatus])
 
   const showPanel = focused && !dismissed && debouncedQuery.length >= 2
   const activeProduct = activeIndex >= 0 ? results[activeIndex] : undefined
@@ -106,7 +132,7 @@ export function ProductSearch({ products }: ProductSearchProps) {
       onKeyDown={handleKeyDown}
     />
     {showPanel && <div className="product-search-panel">
-      {results.length > 0 ? <ul id="product-search-results" role="listbox" aria-label="Product suggestions">
+      {!products && remoteStatus === 'loading' ? <p className="product-search-status" role="status">Searching products...</p> : !products && remoteStatus === 'error' ? <p className="product-search-error" role="alert">Search is temporarily unavailable. Please try again.</p> : results.length > 0 ? <ul id="product-search-results" role="listbox" aria-label="Product suggestions">
         {results.map((product, index) => <li
           id={`product-search-option-${product.id}`}
           role="option"

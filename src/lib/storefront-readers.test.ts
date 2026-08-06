@@ -99,9 +99,52 @@ describe('public Payload reader query shapes', () => {
     mocks.find.mockResolvedValue({ docs: [], totalDocs: 0, hasNextPage: false })
     await searchStorefrontProducts('cat')
     const query = findCall('products')
-    expect(query).toMatchObject({ depth: 1, limit: 5, pagination: false, where: { and: [{ status: { equals: 'active' } }, { or: expect.any(Array) }] } })
+    expect(query).toMatchObject({ depth: 1, limit: 5, page: 1, where: { and: [{ status: { equals: 'active' } }, { or: expect.any(Array) }] } })
     expect(query.select).toEqual(expect.objectContaining({ name: true, slug: true, images: true }))
     expect(query.select).not.toHaveProperty('variants')
+  })
+
+  it('resolves taxonomy names and only uses exact canonical pet values', async () => {
+    mocks.find.mockImplementation(async (query: { collection: string }) => {
+      if (query.collection === 'brands') return { docs: [{ id: 8, name: 'Smart Cat', slug: 'smart-cat' }], totalDocs: 1 }
+      if (query.collection === 'categories') return { docs: [{ id: 9, name: 'Medicine', slug: 'medicine' }], totalDocs: 1 }
+      return { docs: [], totalDocs: 0, hasNextPage: false }
+    })
+
+    await searchStorefrontProducts(' cat ')
+    const productQuery = findCall('products')
+    const productMatches = productQuery.where.and[1].or
+
+    expect(productMatches).toEqual(expect.arrayContaining([
+      { name: { contains: 'cat' } },
+      { slug: { contains: 'cat' } },
+      { sku: { contains: 'cat' } },
+      { brand: { in: [8] } },
+      { categories: { in: [9] } },
+      { petTypes: { in: ['Cat'] } },
+    ]))
+    expect(productMatches.some((match: Record<string, unknown>) => 'petTypes' in match && JSON.stringify(match).includes('contains'))).toBe(false)
+
+    mocks.find.mockClear()
+    await searchStorefrontProducts('smart')
+    const arbitraryQuery = findCall('products')
+    expect(arbitraryQuery.where.and[1].or.some((match: Record<string, unknown>) => 'petTypes' in match)).toBe(false)
+  })
+
+  it('escapes wildcard characters once in scalar search fields and keeps inactive products out of the query', async () => {
+    mocks.find.mockResolvedValue({ docs: [], totalDocs: 0, hasNextPage: false })
+
+    await searchStorefrontProducts('  100%_match  ')
+    const query = findCall('products')
+    const matches = query.where.and[1].or
+
+    expect(matches).toEqual(expect.arrayContaining([
+      { name: { contains: '100\\%\\_match' } },
+      { slug: { contains: '100\\%\\_match' } },
+      { sku: { contains: '100\\%\\_match' } },
+    ]))
+    expect(query.where.and[0]).toEqual({ status: { equals: 'active' } })
+    expect(matches.some((match: Record<string, unknown>) => 'petTypes' in match)).toBe(false)
   })
 
   it('fetches manual archive cards by ID instead of the full catalog', async () => {

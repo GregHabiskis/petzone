@@ -29,4 +29,14 @@ describe('public predictive search route', () => {
     expect(mocks.search).toHaveBeenCalledWith('cat')
     expect(response.headers.get('cache-control')).toBe('no-store')
   })
+
+  it('returns a distinct error response when the search backend fails', async () => {
+    mocks.search.mockRejectedValueOnce(new Error('database query failed'))
+
+    const response = await GET(new Request('http://localhost/api/store/search?q=cat'))
+
+    expect(response.status).toBe(503)
+    expect(await response.json()).toMatchObject({ error: 'Search is temporarily unavailable. Please try again.', requestId: expect.any(String) })
+    expect(response.headers.get('x-request-id')).toEqual(expect.any(String))
+  })
 })

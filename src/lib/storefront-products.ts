@@ -1,7 +1,7 @@
 import { cache } from 'react'
-import type { Where } from 'payload'
+import type { Payload, Where } from 'payload'
 import type { Brand, Media, Product as PayloadProduct } from '@/payload-types'
-import { filterProducts, normalizeCatalogFilters, type CatalogFilterProduct, type Product, type ProductImage, type ProductOptionGroups } from './commerce'
+import { CATALOG_PETS, filterProducts, normalizeCatalogFilters, type CatalogFilterProduct, type Product, type ProductImage, type ProductOptionGroups } from './commerce'
 import { auditPayloadResult } from './egress-audit'
 import { FALLBACK_PRODUCT_IMAGE, normalizeMediaURL } from './media-url'
 import { getPayloadClient } from './payload-client'
@@ -73,12 +73,16 @@ const CATALOG_FACET_SELECT = {
 const SEARCH_SELECT = {
   name: true,
   slug: true,
+  sku: true,
   brand: true,
   categories: true,
   petTypes: true,
   price: true,
   images: true,
 } as const
+
+const SEARCH_LIMIT = 5
+const SEARCH_TAXONOMY_LIMIT = 25
 
 export type StorefrontSearchProduct = {
   id: string
@@ -126,6 +130,8 @@ export type StorefrontProductArchiveRequest = {
   limit: number
 }
 
+type SearchTaxonomy = 'brands' | 'categories'
+
 function relationshipName(value: number | Brand | null | undefined): string | undefined {
   return value && typeof value === 'object' ? value.name : undefined
 }
@@ -160,6 +166,40 @@ function mediaImage(value: number | Media | null | undefined): ProductImage | un
     ...(value.width ? { width: value.width } : {}),
     ...(value.height ? { height: value.height } : {}),
   }
+}
+
+/** Payload's Postgres adapter adds the surrounding % for contains, but does not escape user wildcards. */
+function escapeSearchPattern(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')
+}
+
+function matchingPetType(value: string): string | undefined {
+  const normalized = value.toLocaleLowerCase()
+  return CATALOG_PETS.find((pet) => pet.toLocaleLowerCase() === normalized)
+}
+
+async function findMatchingTaxonomyIDs(payload: Pick<Payload, 'find'>, collection: SearchTaxonomy, pattern: string): Promise<number[]> {
+  const result = await auditPayloadResult({
+    operation: `storefront-product-search-${collection}`,
+    collection,
+    caller: 'searchStorefrontProducts',
+    route: '/api/store/search',
+    depth: 0,
+    limit: SEARCH_TAXONOMY_LIMIT,
+  }, () => payload.find({
+    collection,
+    where: { or: [{ name: { contains: pattern } }, { slug: { contains: pattern } }] },
+    depth: 0,
+    limit: SEARCH_TAXONOMY_LIMIT,
+    pagination: false,
+    overrideAccess: false,
+    sort: 'name',
+    select: { name: true, slug: true },
+  }))
+
+  return result.docs
+    .map((document) => document.id)
+    .filter((id): id is number => typeof id === 'number')
 }
 
 function mapStorefrontCatalogFacet(document: PayloadProduct): StorefrontCatalogFacet {
@@ -391,36 +431,46 @@ export async function searchStorefrontProducts(query: string): Promise<Storefron
   if (normalized.length < 2) return []
 
   const payload = await getPayloadClient('searchStorefrontProducts')
+  const pattern = escapeSearchPattern(normalized)
+  const [brandIDs, categoryIDs] = await Promise.all([
+    findMatchingTaxonomyIDs(payload, 'brands', pattern),
+    findMatchingTaxonomyIDs(payload, 'categories', pattern),
+  ])
+  const petType = matchingPetType(normalized)
+  const matches: Where[] = [
+    { name: { contains: pattern } },
+    { slug: { contains: pattern } },
+    { sku: { contains: pattern } },
+    ...(brandIDs.length ? [{ brand: { in: brandIDs } }] : []),
+    ...(categoryIDs.length ? [{ categories: { in: categoryIDs } }] : []),
+    ...(petType ? [{ petTypes: { in: [petType] } }] : []),
+  ]
   const result = await auditPayloadResult({
     operation: 'storefront-product-search',
     collection: 'products',
     caller: 'searchStorefrontProducts',
     route: '/api/store/search',
     depth: 1,
-    limit: 5,
+    limit: SEARCH_LIMIT,
   }, () => payload.find({
     collection: 'products',
     where: {
       and: [
         { status: { equals: 'active' } },
-        {
-          or: [
-            { name: { contains: normalized } },
-            { 'brand.name': { contains: normalized } },
-            { 'categories.name': { contains: normalized } },
-            { petTypes: { contains: normalized } },
-          ],
-        },
+        { or: matches },
       ],
     },
     depth: 1,
-    limit: 5,
-    pagination: false,
+    limit: SEARCH_LIMIT,
+    page: 1,
     overrideAccess: false,
     sort: 'name',
     select: SEARCH_SELECT,
   }))
-  return result.docs.map((document) => mapStorefrontSearchProduct(document as PayloadProduct))
+  return [...new Map(result.docs.map((document) => {
+    const product = mapStorefrontSearchProduct(document as PayloadProduct)
+    return [product.id, product] as const
+  })).values()]
 }
 
 type StorefrontArchiveFacet = {

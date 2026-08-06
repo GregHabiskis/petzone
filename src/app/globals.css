@@ -144,7 +144,9 @@ p { max-width: 68ch; margin-bottom: 1em; }
 .product-search-panel strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .product-search-panel small { color: var(--muted); }
 .product-search-panel b { color: var(--orange-dark); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.product-search-empty { margin: 0; padding: 22px; color: var(--muted); text-align: center; }
+.product-search-empty,.product-search-status,.product-search-error { margin: 0; padding: 22px; text-align: center; }
+.product-search-empty,.product-search-status { color: var(--muted); }
+.product-search-error { color: var(--error); }
 
 .compare-price { margin-top: -8px; color: var(--muted); font-size: 14px; }
 .compare-price del { color: var(--muted); }

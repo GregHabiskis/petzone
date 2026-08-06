@@ -4,6 +4,7 @@ export type PayloadDiagnosticContext = {
   collection?: string
   caller?: string
   route?: string
+  requestId?: string
   field?: string
   depth?: number
   limit?: number
