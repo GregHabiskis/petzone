@@ -77,6 +77,26 @@ export const invalidateSiteSettingsPublicCache: GlobalAfterChangeHook = ({ doc }
   return doc
 }
 
+export const invalidatePopupPublicCache: CollectionAfterChangeHook = ({ doc }) => {
+  invalidatePublicTags([PUBLIC_CACHE_TAGS.popups], { expire: 0 })
+  return doc
+}
+
+export const invalidatePopupPublicCacheAfterDelete: CollectionAfterDeleteHook = ({ doc }) => {
+  invalidatePublicTags([PUBLIC_CACHE_TAGS.popups], { expire: 0 })
+  return doc
+}
+
+export const invalidatePopupMediaPublicCache: CollectionAfterChangeHook = ({ doc }) => {
+  invalidatePublicTags([PUBLIC_CACHE_TAGS.popups], { expire: 0 })
+  return doc
+}
+
+export const invalidatePopupMediaPublicCacheAfterDelete: CollectionAfterDeleteHook = ({ doc }) => {
+  invalidatePublicTags([PUBLIC_CACHE_TAGS.popups], { expire: 0 })
+  return doc
+}
+
 export const invalidateMediaPublicCache: CollectionAfterChangeHook = ({ doc }) => {
   invalidatePublicTags(Object.values(PUBLIC_CACHE_TAGS))
   return doc

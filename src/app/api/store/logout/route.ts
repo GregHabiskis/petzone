@@ -2,7 +2,7 @@ import { buildExpiredCustomerSessionCookie, CUSTOMER_SESSION_COOKIE, revokeCusto
 import { getPayloadClient } from '@/lib/payload-client'
 
 export async function POST(request?: Request) {
-  // Expire the browser cookie AND kill the server-side session — otherwise the
+  // Expire the browser cookie AND kill the server-side session. Otherwise the
   // JWT remains valid until its 7-day expiry after "logout". Payload init is
   // skipped entirely when no session cookie is present.
   if (request?.headers.get('cookie')?.includes(CUSTOMER_SESSION_COOKIE)) {

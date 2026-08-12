@@ -1,4 +1,4 @@
-import type { GlobalConfig } from 'payload'
+import type { GlobalConfig, TextFieldSingleValidation } from 'payload'
 import { validateFooterURL } from '@/lib/metadata'
 import { invalidateSiteSettingsPublicCache } from '@/lib/public-cache-hooks'
 import { normalizeGA4ID, normalizeGTMID, normalizeMetaPixelID } from '@/lib/tracking'
@@ -8,14 +8,24 @@ const trackingField = (
   label: string,
   description: string,
   normalize: (value: string | null | undefined) => string | undefined,
+  enabledField?: 'enableGoogleAnalytics' | 'enableMetaPixel',
 ) => ({
   name,
   type: 'text' as const,
   label,
-  admin: { description },
-  validate: (value: string | null | undefined) => !value || normalize(value)
-    ? true
-    : `Paste a valid ${label} ID or a URL/snippet containing it.`,
+  admin: {
+    description,
+    ...(enabledField ? {
+      condition: (_data: Record<string, unknown>, siblingData: Record<string, unknown>) => Boolean(siblingData[enabledField]),
+    } : {}),
+  },
+  validate: ((value: string | null | undefined, { siblingData }: { siblingData: unknown }) => {
+    const data = siblingData && typeof siblingData === 'object' ? siblingData as Record<string, unknown> : {}
+    const enabled = enabledField ? Boolean(data[enabledField]) : true
+    if (enabledField && !enabled) return true
+    if (!value) return enabledField ? `${label} is required when this integration is enabled.` : true
+    return normalize(value) ? true : `Paste a valid ${label} ID or a URL/snippet containing it.`
+  }) satisfies TextFieldSingleValidation,
 })
 
 export const SiteSettings: GlobalConfig = {
@@ -92,8 +102,22 @@ export const SiteSettings: GlobalConfig = {
       type: 'group',
       admin: { description: 'Tracking loads only after visitor consent. When GTM is set, configure GA4 and Meta inside GTM to avoid duplicate events.' },
       fields: [
-        trackingField('ga4MeasurementId', 'GA4 Measurement ID', 'Paste a G- ID or the GA4 tracking URL/snippet.', normalizeGA4ID),
-        trackingField('metaPixelId', 'Meta Pixel ID', 'Paste the numeric Pixel ID or a Meta tracking URL/snippet.', normalizeMetaPixelID),
+        {
+          name: 'enableGoogleAnalytics',
+          type: 'checkbox' as const,
+          label: 'Enable Google Analytics',
+          defaultValue: false,
+          admin: { description: 'Loads direct GA4 tracking only after analytics consent. Keep disabled when GA4 is managed inside GTM.' },
+        },
+        trackingField('ga4MeasurementId', 'GA4 Measurement ID', 'Enter the GA4 Measurement ID, for example G-XXXXXXXXXX. Existing URL/snippet values are also normalized safely.', normalizeGA4ID, 'enableGoogleAnalytics'),
+        {
+          name: 'enableMetaPixel',
+          type: 'checkbox' as const,
+          label: 'Enable Meta Pixel',
+          defaultValue: false,
+          admin: { description: 'Loads direct Meta Pixel tracking only after analytics consent. Keep disabled when Meta is managed inside GTM.' },
+        },
+        trackingField('metaPixelId', 'Meta Pixel ID', 'Enter the numeric Meta Pixel ID, for example 123456789012345. Existing URL/snippet values are also normalized safely.', normalizeMetaPixelID, 'enableMetaPixel'),
         trackingField('googleTagManagerId', 'Google Tag Manager ID', 'Optional. Paste a GTM- ID or GTM URL/snippet.', normalizeGTMID),
         { name: 'consentText', type: 'textarea' },
       ],

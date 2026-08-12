@@ -1,4 +1,6 @@
 import { parse } from 'csv-parse/sync'
+import { buildEditorState, type SanitizedServerEditorConfig } from '@payloadcms/richtext-lexical'
+import { normalizeProductDescription, normalizeProductPlainText } from './product-description'
 
 export const PRODUCT_CSV_HEADERS = [
   'sku', 'slug', 'status', 'name_en', 'name_bn', 'description_en', 'description_bn',
@@ -84,12 +86,19 @@ const PET_TYPES = new Set(['Cat', 'Dog', 'Bird', 'Rabbit', 'Fish'])
 const STATUSES = new Set(['draft', 'active', 'archived'])
 const FORMULA = /^[\t\r\n ]*[=+\-@]/
 
-function lexicalText(text: string): unknown {
+function lexicalText(text: string, editorConfig?: SanitizedServerEditorConfig): unknown {
   if (!text) return null
   if (text.trimStart().startsWith('{')) {
-    try { return JSON.parse(text) } catch { throw new Error('must be valid rich-text JSON or plain text') }
+    let parsed: unknown
+    try { parsed = JSON.parse(text) } catch { throw new Error('must be valid rich-text JSON or plain text') }
+    return editorConfig ? normalizeProductDescription(parsed, { editorConfig }) : parsed
   }
-  return { root: { type: 'root', format: '', indent: 0, version: 1, direction: null, children: [{ type: 'paragraph', format: '', indent: 0, version: 1, direction: null, textFormat: 0, textStyle: '', children: [{ type: 'text', format: 0, style: '', mode: 'normal', detail: 0, version: 1, text }] }] } }
+  if (editorConfig) return normalizeProductDescription(text, { editorConfig })
+  return buildEditorState({ text })
+}
+
+export type ProductCSVParseOptions = {
+  editorConfig?: SanitizedServerEditorConfig
 }
 
 function numberValue(value: string, options: { required?: boolean; integer?: boolean; min?: number }, field: string): number | null {
@@ -175,7 +184,7 @@ function validationField(message: string): string {
   return 'row'
 }
 
-export function parseProductCSV(input: string | Buffer, relations: ProductCSVRelations): { rows: ParsedProductCSVRow[]; errors: ProductCSVError[] } {
+export function parseProductCSV(input: string | Buffer, relations: ProductCSVRelations, options: ProductCSVParseOptions = {}): { rows: ParsedProductCSVRow[]; errors: ProductCSVError[] } {
   const source = (Buffer.isBuffer(input) ? input.toString('utf8') : input).replace(/^\uFEFF/, '')
   let records: Record<string, string>[]
   try {
@@ -224,17 +233,17 @@ export function parseProductCSV(input: string | Buffer, relations: ProductCSVRel
       }
       const data: ProductForCSV = {
         sku, slug: record.slug.trim(), status, name: record.name_en,
-        description: lexicalText(record.description_en),
-        shortDescription: record.short_description_en,
+        description: lexicalText(record.description_en, options.editorConfig),
+        shortDescription: normalizeProductPlainText(record.short_description_en),
         price: numberValue(record.price, { required: true, min: 0 }, 'price'),
         compareAtPrice: numberValue(record.compare_at_price, { min: 0 }, 'compare_at_price'),
         stock: numberValue(record.stock, { required: true, integer: true, min: 0 }, 'stock'),
         weightGrams,
         brand, categories, petTypes, images, variants,
         details: {
-          ingredients: lexicalText(record.ingredients_en),
-          usage: lexicalText(record.usage_en),
-          storage: lexicalText(record.storage_en),
+          ingredients: lexicalText(record.ingredients_en, options.editorConfig),
+          usage: lexicalText(record.usage_en, options.editorConfig),
+          storage: lexicalText(record.storage_en, options.editorConfig),
           safetyNote: record.safety_en, origin: record.origin,
           prescriptionRequired: ['true', '1', 'yes'].includes(record.prescription_required.toLowerCase()),
         },

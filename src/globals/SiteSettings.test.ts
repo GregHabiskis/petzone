@@ -28,4 +28,24 @@ describe('SiteSettings access', () => {
     expect(url && 'validate' in url && url.validate?.('https://example.com/help', {} as never)).toBe(true)
     expect(url && 'validate' in url && url.validate?.('javascript:alert(1)', {} as never)).toBeTypeOf('string')
   })
+
+  it('adds consent-gated direct tracker controls without removing stored IDs', () => {
+    const analytics = SiteSettings.fields.find((field) => 'name' in field && field.name === 'analytics')
+    expect(analytics).toMatchObject({ type: 'group' })
+    const fields = 'fields' in analytics! ? analytics.fields : []
+    const gaToggle = fields.find((field) => 'name' in field && field.name === 'enableGoogleAnalytics')
+    const gaID = fields.find((field) => 'name' in field && field.name === 'ga4MeasurementId')
+    const metaToggle = fields.find((field) => 'name' in field && field.name === 'enableMetaPixel')
+    const metaID = fields.find((field) => 'name' in field && field.name === 'metaPixelId')
+
+    expect(gaToggle).toMatchObject({ type: 'checkbox', defaultValue: false })
+    expect(metaToggle).toMatchObject({ type: 'checkbox', defaultValue: false })
+    expect(gaID).toMatchObject({ name: 'ga4MeasurementId' })
+    expect(metaID).toMatchObject({ name: 'metaPixelId' })
+
+    expect(gaID && 'validate' in gaID && gaID.validate?.('', { siblingData: { enableGoogleAnalytics: true } } as never)).toBeTypeOf('string')
+    expect(gaID && 'validate' in gaID && gaID.validate?.('G-ABC1234', { siblingData: { enableGoogleAnalytics: true } } as never)).toBe(true)
+    expect(metaID && 'validate' in metaID && metaID.validate?.('123456789', { siblingData: { enableMetaPixel: true } } as never)).toBe(true)
+    expect(gaID && 'validate' in gaID && gaID.validate?.('', { siblingData: { enableGoogleAnalytics: false } } as never)).toBe(true)
+  })
 })

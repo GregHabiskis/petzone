@@ -111,7 +111,7 @@ export async function validateCouponWithPayload(
   })
   const document = result.docs[0] as unknown as CouponDocument | undefined
   if (!document) return calculateCoupon(undefined, { ...input, usageCount: 0 })
-  // Cancelled orders must not burn coupon usage — otherwise fake orders could
+  // Cancelled orders must not burn coupon usage; otherwise fake orders could
   // exhaust a campaign's usage limit.
   const usage = await payload.count({
     collection: 'orders',

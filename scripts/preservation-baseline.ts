@@ -1,5 +1,5 @@
 /**
- * preservation-baseline.ts — READ-ONLY preservation invariant verifier
+ * preservation-baseline.ts: READ-ONLY preservation invariant verifier
  *
  * Uses the Payload Local API to snapshot every collection's record count, IDs,
  * slugs, and key relationships. Outputs a JSON report that can be compared

@@ -113,6 +113,15 @@ async function readStorefrontSettings(): Promise<StorefrontSettings> {
     : []
   const analytics = isRecord(settings.analytics) ? settings.analytics : {}
   const uiCopy = isRecord(settings.uiCopy) ? settings.uiCopy : {}
+  const ga4ID = normalizeGA4ID(stringValue(analytics.ga4MeasurementId))
+  const metaPixelID = normalizeMetaPixelID(stringValue(analytics.metaPixelId))
+  // Keep pre-migration records active during a rolling deploy.
+  const ga4Enabled = analytics.enableGoogleAnalytics == null
+    ? Boolean(ga4ID)
+    : analytics.enableGoogleAnalytics === true
+  const metaPixelEnabled = analytics.enableMetaPixel == null
+    ? Boolean(metaPixelID)
+    : analytics.enableMetaPixel === true
 
   return {
     ...(stringValue(settings.announcement) ? { announcement: stringValue(settings.announcement) } : {}),
@@ -144,9 +153,9 @@ async function readStorefrontSettings(): Promise<StorefrontSettings> {
       },
     } : {}),
     analytics: {
-      ...(normalizeGA4ID(stringValue(analytics.ga4MeasurementId)) ? { ga4ID: normalizeGA4ID(stringValue(analytics.ga4MeasurementId)) } : {}),
+      ...(ga4Enabled && ga4ID ? { ga4ID } : {}),
       ...(normalizeGTMID(stringValue(analytics.googleTagManagerId)) ? { gtmID: normalizeGTMID(stringValue(analytics.googleTagManagerId)) } : {}),
-      ...(normalizeMetaPixelID(stringValue(analytics.metaPixelId)) ? { metaPixelID: normalizeMetaPixelID(stringValue(analytics.metaPixelId)) } : {}),
+      ...(metaPixelEnabled && metaPixelID ? { metaPixelID } : {}),
       ...(stringValue(analytics.consentText) ? { consentText: stringValue(analytics.consentText) } : {}),
     },
   }

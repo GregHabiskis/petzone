@@ -31,6 +31,7 @@ const PAGE_SLOT: Record<string, ApplicationSlot> = {
 export function validateCMSHref(value: string | null | undefined): true | string {
   const href = value?.trim()
   if (!href) return 'Link destination is required.'
+  if (href.includes('\\') || /[\u0000-\u001F\u007F]/.test(href)) return 'Link destination contains invalid characters.'
   if (href.startsWith('/') && !href.startsWith('//')) return true
   if (href.startsWith('//')) return 'Use an internal path beginning with one slash, not a protocol-relative URL.'
   if (href.startsWith('#') && /^#[A-Za-z][\w:.-]*$/.test(href)) return true

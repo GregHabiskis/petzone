@@ -5,6 +5,7 @@ describe('normalizeMediaURL', () => {
   it('keeps root-relative media paths', () => {
     expect(normalizeMediaURL('/api/media/file/cat.jpg')).toBe('/api/media/file/cat.jpg')
     expect(normalizeMediaURL('/api/media/file/cat.jpg?prefix=media')).toBe('/api/media/file/cat.jpg?prefix=media')
+    expect(normalizeMediaURL('/api/popup-media/file/offer.webp?prefix=popup-media')).toBe('/api/popup-media/file/offer.webp?prefix=popup-media')
     expect(normalizeMediaURL('/media/petzone-logo.png')).toBe('/media/petzone-logo.png')
   })
 
@@ -18,6 +19,9 @@ describe('normalizeMediaURL', () => {
     expect(
       normalizeMediaURL('https://petzone.com.bd/media/petzone-logo.png'),
     ).toBe('/media/petzone-logo.png')
+    expect(
+      normalizeMediaURL('https://petzone.com.bd/api/popup-media/file/offer.webp?prefix=popup-media'),
+    ).toBe('/api/popup-media/file/offer.webp?prefix=popup-media')
   })
 
   it('encodes media filename segments safely for next/image', () => {

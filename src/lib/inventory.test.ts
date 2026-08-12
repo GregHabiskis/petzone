@@ -147,7 +147,7 @@ describe('restoreStockOnCancel', () => {
     expect(req.payload.update).toHaveBeenCalledTimes(1)
   })
 
-  it('restores stock atomically — failure rolls back entire operation', async () => {
+  it('restores stock atomically; failure rolls back the entire operation', async () => {
     const client = { query: vi.fn(), release: vi.fn() }
     const req = makeReq(client)
     vi.mocked(req.payload.findByID).mockResolvedValue({ stock: 5 } as never)

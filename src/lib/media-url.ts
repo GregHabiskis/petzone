@@ -26,7 +26,7 @@ export function normalizeMediaURL(value: string | null | undefined): string | un
 
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     const [pathname, search = ''] = trimmed.split('?', 2)
-    if (pathname.startsWith('/api/media/') || pathname.startsWith('/media/')) {
+    if (pathname.startsWith('/api/media/') || pathname.startsWith('/media/') || pathname.startsWith('/api/popup-media/')) {
       return search ? `${encodeMediaPath(pathname)}?${search}` : encodeMediaPath(pathname)
     }
     return trimmed
@@ -34,7 +34,7 @@ export function normalizeMediaURL(value: string | null | undefined): string | un
 
   try {
     const url = new URL(trimmed)
-    if (url.pathname.startsWith('/api/media/') || url.pathname.startsWith('/media/')) {
+    if (url.pathname.startsWith('/api/media/') || url.pathname.startsWith('/media/') || url.pathname.startsWith('/api/popup-media/')) {
       return `${encodeMediaPath(url.pathname)}${url.search}`
     }
     if (url.protocol === 'http:' || url.protocol === 'https:') return trimmed

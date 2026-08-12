@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'The password is incorrect.' }, { status: 403 })
   }
 
-  // Everything deletes in one transaction — no half-deleted accounts, and no
+  // Everything deletes in one transaction. No half-deleted accounts, and no
   // orphaned orders leaking contact PII beyond an arbitrary page limit.
   const req = await createLocalReq({ user }, payload)
   const startedTransaction = await initTransaction(req)

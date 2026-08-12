@@ -14,7 +14,7 @@ export const Products: CollectionConfig = {
   },
   access: {
     create: isStaff,
-    // Public readers see active products only — drafts/archived (and their
+    // Public readers see active products only: drafts/archived (and their
     // stock levels) are internal. Local-API callers use overrideAccess.
     read: ({ req: { user } }) => {
       if (user?.collection === 'users') return true

@@ -265,14 +265,14 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
 
     <h2>Shipping</h2>
     <div className={`checkout-choice-group${shippingError ? ' has-error' : ''}`} role="radiogroup" aria-label="Shipping method" aria-invalid={Boolean(shippingError)} aria-describedby={shippingError ? 'shipping-error' : undefined}>
-      <label className="payment-option"><input type="radio" name="shipping" value="home_delivery" checked={shippingMethod === 'home_delivery'} onChange={() => chooseShipping('home_delivery')} /> Home Delivery — calculated by total cart weight</label>
-      <label className="payment-option"><input type="radio" name="shipping" value="local_pickup" checked={shippingMethod === 'local_pickup'} onChange={() => chooseShipping('local_pickup')} /> Local pickup — free</label>
+      <label className="payment-option"><input type="radio" name="shipping" value="home_delivery" checked={shippingMethod === 'home_delivery'} onChange={() => chooseShipping('home_delivery')} /> Home delivery, calculated by total cart weight</label>
+      <label className="payment-option"><input type="radio" name="shipping" value="local_pickup" checked={shippingMethod === 'local_pickup'} onChange={() => chooseShipping('local_pickup')} /> Local pickup, free</label>
     </div>
     {shippingError && <span id="shipping-error" className="field-error">{shippingError}</span>}
 
     <h2>Payment</h2>
     <div className={`checkout-choice-group${paymentError ? ' has-error' : ''}`} role="radiogroup" aria-label="Payment method" aria-invalid={Boolean(paymentError)} aria-describedby={paymentError ? 'payment-error' : undefined}>
-      <label className="payment-option"><input type="radio" name="payment" value="bkash" checked={paymentMethod === 'bkash'} onChange={() => choosePayment('bkash')} /> bKash SEND MONEY — 1.85% fee</label>
+      <label className="payment-option"><input type="radio" name="payment" value="bkash" checked={paymentMethod === 'bkash'} onChange={() => choosePayment('bkash')} /> bKash SEND MONEY: 1.85% fee</label>
       <label className="payment-option"><input type="radio" name="payment" value="cash_on_delivery" checked={paymentMethod === 'cash_on_delivery'} onChange={() => choosePayment('cash_on_delivery')} /> Cash on Delivery</label>
     </div>
     {paymentError && <span id="payment-error" className="field-error">{paymentError}</span>}

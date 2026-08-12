@@ -28,7 +28,7 @@ describe('ShopPage', () => {
   it('initializes filtering from URL parameters', () => {
     params = new URLSearchParams('brand=Reflex%20Plus&pet=Cat&minPrice=1200&maxPrice=1300')
     render(<ShopCatalog products={products} brands={brands} />)
-    expect(screen.getByText('Reflex Plus Adult Cat Food — Salmon')).toBeInTheDocument()
+    expect(screen.getByText('Reflex Plus Adult Cat Food (Salmon)')).toBeInTheDocument()
     expect(screen.queryByText('Royal Canin Regular Fit 32 Adult Cat Food')).not.toBeInTheDocument()
   })
 

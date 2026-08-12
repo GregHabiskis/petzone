@@ -25,3 +25,15 @@ describe('customer identity migration', () => {
     expect(dropCustomerForeignKey).toBeLessThan(dropCustomersTable)
   })
 })
+
+describe('analytics enable flag migration', () => {
+  it('adds flags and backfills them from existing IDs without changing those IDs', async () => {
+    const source = await readFile(`${process.cwd()}/src/migrations/20260812_130000_add_analytics_enable_flags.ts`, 'utf8')
+    expect(source).toContain('ADD COLUMN IF NOT EXISTS "analytics_enable_google_analytics" boolean')
+    expect(source).toContain('ADD COLUMN IF NOT EXISTS "analytics_enable_meta_pixel" boolean')
+    expect(source).toContain('NULLIF(BTRIM("analytics_ga4_measurement_id"), \'\') IS NOT NULL')
+    expect(source).toContain('NULLIF(BTRIM("analytics_meta_pixel_id"), \'\') IS NOT NULL')
+    expect(source).not.toContain('UPDATE "site_settings" SET "analytics_ga4_measurement_id"')
+    expect(source).not.toContain('UPDATE "site_settings" SET "analytics_meta_pixel_id"')
+  })
+})

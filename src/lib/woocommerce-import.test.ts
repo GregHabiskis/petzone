@@ -9,6 +9,16 @@ import {
   productImageURLToRelativePath,
   workbookFallbackPrice,
 } from './woocommerce-import'
+import {
+  hasLegacyNewlineText,
+  isLexicalRichText,
+  lexicalNodeTypes,
+  lexicalTextContent,
+  normalizeProductDescription,
+  normalizeProductPlainText,
+} from './product-description'
+import { buildConfig } from 'payload'
+import { editorConfigFactory, lexicalEditor } from '@payloadcms/richtext-lexical'
 
 const headers = [
   'ID', 'Type', 'SKU', 'Name', 'Published', 'Visibility in catalog', 'Short description',
@@ -57,5 +67,56 @@ describe('WooCommerce value resolution', () => {
     expect(productImageURLToRelativePath('https://petzone.com.bd/wp-content/uploads/2025/01/Food%20Bag.png')).toBe('2025/01/Food Bag.png')
     expect(() => productImageURLToRelativePath('https://petzone.com.bd/private/a.png')).toThrow('outside WordPress uploads')
     expect(plainTextFromHTML('<h2>Details</h2><ul><li>One</li><li>Two &amp; three</li></ul>')).toBe('Details\n- One\n- Two & three')
+  })
+})
+
+describe('product description normalization', () => {
+  async function editorConfig() {
+    const config = await buildConfig({ secret: 'test-secret', db: { defaultIDType: 'number' } as never, editor: lexicalEditor() })
+    return editorConfigFactory.fromField({ field: { name: 'description', type: 'richText', editor: config.editor } })
+  }
+
+  it('converts escaped newlines into paragraphs without visible slash sequences', async () => {
+    const state = normalizeProductDescription('Line one\\nLine two', { editorConfig: await editorConfig() })
+    expect(isLexicalRichText(state)).toBe(true)
+    expect(hasLegacyNewlineText(state?.root)).toBe(false)
+    expect(lexicalTextContent(state)).not.toContain('\\n')
+  })
+
+  it('creates separate paragraphs for blank-line boundaries', async () => {
+    const state = normalizeProductDescription('Paragraph one.\\n\\nParagraph two.', { editorConfig: await editorConfig() })
+    expect(state?.root.children.filter((node) => node.type === 'paragraph')).toHaveLength(2)
+  })
+
+  it('creates conservative headings and unordered/ordered lists', async () => {
+    const state = normalizeProductDescription('Benefits:\\n- One\\n- Two\\n\\nDirections:\\n1. First\\n2. Second', { editorConfig: await editorConfig() })
+    expect(lexicalNodeTypes(state)).toEqual(expect.arrayContaining(['heading', 'list', 'listitem']))
+    expect(state?.root.children.filter((node) => node.type === 'heading')).toHaveLength(2)
+    expect(state?.root.children.filter((node) => node.type === 'list').map((node) => (node as { listType?: string }).listType)).toEqual(['bullet', 'number'])
+  })
+
+  it('preserves safe HTML structure and removes unsafe tags', async () => {
+    const state = normalizeProductDescription('<h2>Details</h2><p><strong>Good</strong> <em>food</em></p><ul><li>One</li></ul><script>alert(1)</script><a href="javascript:alert(1)">bad</a><a href="https://petzone.com.bd">safe</a>', { editorConfig: await editorConfig() })
+    expect(lexicalNodeTypes(state)).toEqual(expect.arrayContaining(['heading', 'paragraph', 'list', 'listitem']))
+    expect(lexicalTextContent(state)).toContain('Good food')
+    expect(JSON.stringify(state)).not.toContain('javascript:')
+    expect(JSON.stringify(state)).not.toContain('alert')
+  })
+
+  it('leaves valid Lexical data untouched and is idempotent', async () => {
+    const options = { editorConfig: await editorConfig() }
+    const valid = normalizeProductDescription('<p>Manually edited <strong>description</strong>.</p>', options)
+    expect(normalizeProductDescription(valid, options)).toEqual(valid)
+    const first = normalizeProductDescription('Benefits:\\n- One\\n- Two', options)
+    const second = normalizeProductDescription(first, options)
+    expect(second).toEqual(first)
+  })
+
+  it('handles empty values, Bengali text, HTML entities, and short text', async () => {
+    const options = { editorConfig: await editorConfig() }
+    expect(normalizeProductDescription(null, options)).toBeNull()
+    expect(normalizeProductDescription('   ', options)).toBeNull()
+    expect(lexicalTextContent(normalizeProductDescription('উপকারিতা:\\n- সহজ যত্ন &amp; নিরাপদ', options))).toContain('উপকারিতা')
+    expect(normalizeProductPlainText('<p>One &amp; two</p><br>Three')).toBe('One & two\nThree')
   })
 })

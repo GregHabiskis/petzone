@@ -65,7 +65,7 @@ export async function resolvePayloadCart(
   const products = result.docs as unknown as PayloadCartProduct[]
   const byIdentifier = new Map<string, PayloadCartProduct>()
   // A SKU that collides with another product's slug would silently swap the
-  // ordered product (and its price) — reject the identifier instead.
+  // ordered product (and its price), reject the identifier instead.
   const ambiguous = new Set<string>()
   for (const product of products) {
     for (const key of [product.slug, product.sku]) {

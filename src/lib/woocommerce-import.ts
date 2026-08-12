@@ -1,4 +1,5 @@
 import { parse } from 'csv-parse/sync'
+import { normalizeProductPlainText } from './product-description'
 
 export type WooProductType = 'simple' | 'variable' | 'variation'
 
@@ -211,20 +212,5 @@ export function productImagePaths(record: WooSourceRecord): string[] {
 }
 
 export function plainTextFromHTML(value: string): string {
-  return value
-    .replace(/<\s*br\s*\/?>/gi, '\n')
-    .replace(/<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '- ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0*39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
+  return normalizeProductPlainText(value)
 }

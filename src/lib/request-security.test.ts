@@ -57,7 +57,7 @@ describe('isSameSiteRequest', () => {
     })
   })
 
-  describe('Origin header absent — Sec-Fetch-Site fallback', () => {
+  describe('Origin header absent: Sec-Fetch-Site fallback', () => {
     it('allows same-origin requests without Origin header', () => {
       expect(isSameSiteRequest(req(undefined, 'localhost', 'same-origin'))).toBe(true)
     })
@@ -101,7 +101,7 @@ describe('isSameSiteRequest', () => {
         const result = isSameSiteRequest(r)
         expect(result).toBe(false)
       } catch {
-        // URL parser may throw on encoded CRLF — either is acceptable
+        // URL parser may throw on encoded CRLF; either is acceptable.
         expect(true).toBe(true)
       }
     })

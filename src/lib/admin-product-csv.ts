@@ -8,6 +8,7 @@ import {
   type ProductCSVRelation,
   type ProductCSVRelations,
 } from './product-csv'
+import { getPayloadLexicalEditorConfig } from './product-description'
 import { siteOrigins } from './site-origins'
 
 type StaffUser = TypedUser & { id: string | number; role?: unknown }
@@ -78,7 +79,7 @@ export async function loadProductsForCSVExport(payload: Payload): Promise<Produc
 
 export async function buildProductCSVImportPlan(payload: Payload, source: string | Buffer): Promise<ImportPlan> {
   const relations = await loadProductCSVRelations(payload)
-  const parsed = parseProductCSV(source, relations)
+  const parsed = parseProductCSV(source, relations, { editorConfig: payload.config?.editor ? getPayloadLexicalEditorConfig(payload) : undefined })
   if (parsed.errors.length) return { ...parsed, existingBySKU: new Map(), createCount: 0, updateCount: 0 }
 
   const existingProducts = await findAll(payload, 'products')

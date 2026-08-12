@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { lexicalEditor, HeadingFeature, BoldFeature, ItalicFeature, UnderlineFeature, StrikethroughFeature, InlineCodeFeature, OrderedListFeature, UnorderedListFeature, ChecklistFeature, LinkFeature, BlockquoteFeature, HorizontalRuleFeature, AlignFeature, IndentFeature, SubscriptFeature, SuperscriptFeature, FixedToolbarFeature, InlineToolbarFeature, UploadFeature, EXPERIMENTAL_TableFeature, lexicalHTMLField } from '@payloadcms/richtext-lexical'
+import { lexicalEditor, ChecklistFeature, AlignFeature, IndentFeature, SubscriptFeature, SuperscriptFeature, FixedToolbarFeature, InlineToolbarFeature, EXPERIMENTAL_TableFeature } from '@payloadcms/richtext-lexical'
 import { s3Storage } from '@payloadcms/storage-s3'
 import nextEnv from '@next/env'
 import { buildConfig } from 'payload'
@@ -15,6 +15,8 @@ import { Orders, OrderEvents, Appointments } from './collections/Commerce'
 import { SiteSettings } from './globals/SiteSettings'
 import { Coupons } from './collections/Coupons'
 import { Reviews } from './collections/Reviews'
+import { PopupMedia } from './collections/PopupMedia'
+import { Popups } from './collections/Popups'
 import { siteOrigins } from './lib/site-origins'
 import { logPayloadDiagnostic } from './lib/payload-diagnostics'
 
@@ -52,7 +54,7 @@ export default buildConfig({
       },
     },
   },
-  collections: [Users, Customers, Media, Brands, Categories, Products, Pages, Posts, Coupons, Orders, OrderEvents, Appointments, Reviews],
+  collections: [Users, Customers, Media, PopupMedia, Brands, Categories, Products, Pages, Posts, Coupons, Orders, OrderEvents, Appointments, Reviews, Popups],
   globals: [SiteSettings],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
@@ -70,7 +72,7 @@ export default buildConfig({
   secret: payloadSecret,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
-    // Keep the pool tiny for the shared Supabase session pooler — it caps
+    // Keep the pool tiny for the shared Supabase session pooler; it caps
     // clients (EMAXCONNSESSION at pool_size: 15) under concurrent SSR.
     pool: {
       connectionString: databaseURI,
@@ -86,7 +88,7 @@ export default buildConfig({
       alwaysInsertFields: true,
       enabled: Boolean(s3AccessKey && s3SecretKey),
       bucket,
-      collections: { media: { prefix: 'media' } },
+      collections: { media: { prefix: 'media' }, 'popup-media': { prefix: 'popup-media' } },
       config: {
         endpoint: process.env.SUPABASE_S3_ENDPOINT,
         region: process.env.SUPABASE_S3_REGION,

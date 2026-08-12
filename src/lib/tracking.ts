@@ -37,15 +37,19 @@ type SearchEvent = {
 export type EcommerceEvent = CommerceEvent | PurchaseEvent | SearchEvent
 type AnalyticsConfig = { ga4ID?: string; gtmID?: string; metaPixelID?: string }
 type PendingEvent = { event: EcommerceEvent; gaSent?: boolean; metaSent?: boolean }
+type PendingPageView = { pathname: string; search: string; pageLocation: string; pageTitle: string; gaSent?: boolean; metaSent?: boolean }
 
 type AnalyticsWindow = Window & {
   dataLayer?: unknown[]
   gtag?: (...args: unknown[]) => void
   fbq?: (...args: unknown[]) => void
+  __petzoneGa4Initialized?: boolean
+  __petzoneMetaPixelInitialized?: boolean
 }
 
 let analyticsConfig: AnalyticsConfig | null = null
 let pendingEvents: PendingEvent[] = []
+let pendingPageViews: PendingPageView[] = []
 
 export function normalizeGA4ID(value: string | null | undefined): string | undefined {
   return value?.toUpperCase().match(/\bG-[A-Z0-9]{4,20}\b/)?.[0]
@@ -87,13 +91,27 @@ export function configureAnalytics(config: AnalyticsConfig | null) {
   analyticsConfig = config
   if (!config) {
     pendingEvents = []
+    pendingPageViews = []
     return
   }
-  flushPendingEvents()
+  flushAnalytics()
 }
 
 export function notifyAnalyticsReady() {
-  flushPendingEvents()
+  flushAnalytics()
+}
+
+export function trackPageView(pathname: string, search = '') {
+  if (typeof window === 'undefined' || localStorage.getItem(ANALYTICS_CONSENT_KEY) !== 'accepted') return
+  if (!pathname) return
+  const pagePath = `${pathname}${search ? `?${search}` : ''}`
+  pendingPageViews.push({
+    pathname,
+    search,
+    pageLocation: `${window.location.origin}${pagePath}`,
+    pageTitle: document.title,
+  })
+  flushAnalytics()
 }
 
 export function trackEcommerceEvent(event: EcommerceEvent) {
@@ -103,7 +121,12 @@ export function trackEcommerceEvent(event: EcommerceEvent) {
     if (pendingEvents.some((pending) => pending.event.name === 'purchase' && pending.event.transaction_id === event.transaction_id)) return
   }
   pendingEvents.push({ event })
+  flushAnalytics()
+}
+
+function flushAnalytics() {
   flushPendingEvents()
+  flushPendingPageViews()
 }
 
 function flushPendingEvents() {
@@ -134,6 +157,37 @@ function flushPendingEvents() {
     const complete = pending.gaSent && pending.metaSent
     if (complete) markPurchaseSent(pending.event)
     return !complete
+  })
+}
+
+function flushPendingPageViews() {
+  if (typeof window === 'undefined' || !analyticsConfig || localStorage.getItem(ANALYTICS_CONSENT_KEY) !== 'accepted') return
+  // GTM owns pageview behavior through its external container configuration.
+  if (analyticsConfig.gtmID || (!analyticsConfig.ga4ID && !analyticsConfig.metaPixelID)) {
+    pendingPageViews = []
+    return
+  }
+
+  const analyticsWindow = window as AnalyticsWindow
+  pendingPageViews = pendingPageViews.filter((pageView) => {
+    if (!analyticsConfig?.ga4ID) pageView.gaSent = true
+    else if (!pageView.gaSent && analyticsWindow.gtag) {
+      const pagePath = `${pageView.pathname}${pageView.search ? `?${pageView.search}` : ''}`
+      analyticsWindow.gtag('event', 'page_view', {
+        page_path: pagePath,
+        page_location: pageView.pageLocation,
+        page_title: pageView.pageTitle,
+      })
+      pageView.gaSent = true
+    }
+
+    if (!analyticsConfig?.metaPixelID) pageView.metaSent = true
+    else if (!pageView.metaSent && analyticsWindow.fbq) {
+      analyticsWindow.fbq('track', 'PageView')
+      pageView.metaSent = true
+    }
+
+    return !(pageView.gaSent && pageView.metaSent)
   })
 }
 

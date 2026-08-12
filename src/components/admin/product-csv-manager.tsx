@@ -121,7 +121,7 @@ export function ProductCSVManager() {
                 <table>
                   <thead><tr><th>Row</th><th>SKU</th><th>Field</th><th>Message</th></tr></thead>
                   <tbody>{result.errors.map((error, index) => (
-                    <tr key={`${error.row}-${error.field}-${index}`}><td>{error.row}</td><td>{error.sku ?? '—'}</td><td>{error.field}</td><td>{error.message}</td></tr>
+                    <tr key={`${error.row}-${error.field}-${index}`}><td>{error.row}</td><td>{error.sku ?? 'N/A'}</td><td>{error.field}</td><td>{error.message}</td></tr>
                   ))}</tbody>
                 </table>
               </div>

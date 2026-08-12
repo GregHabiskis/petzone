@@ -25,6 +25,7 @@ export const PUBLIC_CACHE_TAGS = {
   pages: 'public:pages',
   posts: 'public:posts',
   siteSettings: 'public:site-settings',
+  popups: 'public:popups',
   sitemap: 'public:sitemap',
 } as const
 

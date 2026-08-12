@@ -16,6 +16,16 @@ describe('ProductCard', () => {
     expect(screen.getByRole('button', { name: /add to cart/i }).parentElement).toHaveClass('card-actions')
   })
 
+  it('uses the product URL for both the image and title links', () => {
+    const { container } = render(<ProductCard product={product} />)
+    const imageLink = container.querySelector('.product-image-link')
+    const titleLink = container.querySelector('h3 a')
+
+    expect(imageLink).toHaveAttribute('href', '/product/food')
+    expect(titleLink).toHaveAttribute('href', '/product/food')
+    expect(container.querySelector('a a')).toBeNull()
+  })
+
   it('shows a price range for variable products with differing variant prices', () => {
     const variable: Product = {
       ...product,

@@ -24,4 +24,34 @@ describe('order workflow rules', () => {
 
     expect(() => protectOrderMutation(args)).toThrow('controlled workflow')
   })
+
+  it('allows controlled transitions when immutable fields are unchanged', () => {
+    const originalDoc = {
+      id: 12,
+      orderNumber: 'PZ-TEST',
+      total: 75,
+      contact: { firstName: 'Test', lastName: 'Customer' },
+      status: 'received',
+      paymentStatus: 'pending',
+    }
+    const args = {
+      data: { ...originalDoc, status: 'cancelled', cancellationReason: 'Test cleanup' },
+      originalDoc,
+      operation: 'update' as const,
+      req: { context: { orderCommand: true } },
+    } as unknown as Parameters<typeof protectOrderMutation>[0]
+
+    expect(() => protectOrderMutation(args)).not.toThrow()
+  })
+
+  it('still rejects immutable fields changed inside a controlled transition', () => {
+    const args = {
+      data: { orderNumber: 'PZ-CHANGED', status: 'cancelled' },
+      originalDoc: { orderNumber: 'PZ-ORIGINAL', status: 'received' },
+      operation: 'update' as const,
+      req: { context: { orderCommand: true } },
+    } as unknown as Parameters<typeof protectOrderMutation>[0]
+
+    expect(() => protectOrderMutation(args)).toThrow('orderNumber is immutable')
+  })
 })

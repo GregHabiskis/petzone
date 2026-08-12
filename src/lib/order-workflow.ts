@@ -71,12 +71,22 @@ const CONTROLLED_ORDER_FIELDS = new Set([
 /** Prevent internal callers from turning the order document into an editable record. */
 type WorkflowOrder = { id: number | string; [key: string]: unknown }
 
-export const protectOrderMutation: CollectionBeforeChangeHook<WorkflowOrder> = ({ data, operation, req }) => {
+function valuesMatch(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false
+  try {
+    return JSON.stringify(left) === JSON.stringify(right)
+  } catch {
+    return false
+  }
+}
+
+export const protectOrderMutation: CollectionBeforeChangeHook<WorkflowOrder> = ({ data, operation, originalDoc, req }) => {
   if (operation === 'create') return data
   if (!req.context?.orderCommand) throw new OrderWorkflowError('Orders can only change through the controlled workflow.')
 
   for (const key of Object.keys(data)) {
-    if (!CONTROLLED_ORDER_FIELDS.has(key)) throw new OrderWorkflowError(`Order field ${key} is immutable.`)
+    if (!CONTROLLED_ORDER_FIELDS.has(key) && !valuesMatch(data[key], originalDoc?.[key])) throw new OrderWorkflowError(`Order field ${key} is immutable.`)
   }
 
   return data

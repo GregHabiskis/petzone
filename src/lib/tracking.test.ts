@@ -6,7 +6,9 @@ import {
   normalizeGA4ID,
   normalizeGTMID,
   normalizeMetaPixelID,
+  notifyAnalyticsReady,
   safeSearchTerm,
+  trackPageView,
   trackEcommerceEvent,
 } from './tracking'
 
@@ -83,6 +85,54 @@ describe('ecommerce analytics', () => {
 
     expect(gtag).toHaveBeenCalledWith('event', 'begin_checkout', expect.objectContaining({ currency: 'BDT', value: 500 }))
     expect(fbq).toHaveBeenCalledWith('track', 'InitiateCheckout', expect.objectContaining({ currency: 'BDT', value: 500 }))
+  })
+
+  it('tracks one direct pageview per navigation, including a return to an earlier URL', () => {
+    localStorage.setItem('petzone-analytics-consent-v1', 'accepted')
+    const gtag = vi.fn()
+    const fbq = vi.fn()
+    Object.assign(window, { gtag, fbq })
+    configureAnalytics({ ga4ID: 'G-TEST123', metaPixelID: '123456789' })
+
+    trackPageView('/shop')
+    trackPageView('/product/example')
+    trackPageView('/shop')
+
+    expect(gtag.mock.calls.filter(([method, name]) => method === 'event' && name === 'page_view')).toHaveLength(3)
+    expect(fbq.mock.calls.filter(([method, name]) => method === 'track' && name === 'PageView')).toHaveLength(3)
+    expect(gtag).toHaveBeenNthCalledWith(1, 'event', 'page_view', expect.objectContaining({ page_path: '/shop' }))
+    expect(gtag).toHaveBeenNthCalledWith(3, 'event', 'page_view', expect.objectContaining({ page_path: '/shop' }))
+  })
+
+  it('does not queue direct pageviews before consent and leaves pageviews to GTM', () => {
+    const gtag = vi.fn()
+    const fbq = vi.fn()
+    Object.assign(window, { gtag, fbq })
+    configureAnalytics({ ga4ID: 'G-TEST123', metaPixelID: '123456789' })
+    trackPageView('/shop')
+    expect(gtag).not.toHaveBeenCalled()
+    expect(fbq).not.toHaveBeenCalled()
+
+    localStorage.setItem('petzone-analytics-consent-v1', 'accepted')
+    configureAnalytics({ gtmID: 'GTM-TEST12', ga4ID: 'G-TEST123', metaPixelID: '123456789' })
+    trackPageView('/shop')
+    expect((window as typeof window & { dataLayer?: unknown[] }).dataLayer).toBeUndefined()
+    expect(gtag).not.toHaveBeenCalled()
+    expect(fbq).not.toHaveBeenCalled()
+  })
+
+  it('flushes a consented initial pageview when direct scripts become ready', () => {
+    localStorage.setItem('petzone-analytics-consent-v1', 'accepted')
+    configureAnalytics({ ga4ID: 'G-TEST123', metaPixelID: '123456789' })
+    trackPageView('/shop')
+
+    const gtag = vi.fn()
+    const fbq = vi.fn()
+    Object.assign(window, { gtag, fbq })
+    notifyAnalyticsReady()
+
+    expect(gtag).toHaveBeenCalledWith('event', 'page_view', expect.objectContaining({ page_path: '/shop' }))
+    expect(fbq).toHaveBeenCalledWith('track', 'PageView')
   })
 
   it('rejects search terms that may contain PII', () => {

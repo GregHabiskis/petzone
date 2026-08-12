@@ -19,6 +19,7 @@
     "payload:generate": "payload generate:types && payload generate:importmap",
     "payload:seed": "tsx --env-file=.env.local scripts/seed-catalog.ts",
     "payload:import-woocommerce": "tsx --env-file=.env.local scripts/import-woocommerce.ts",
+    "payload:migrate-product-descriptions": "tsx --env-file=.env.local scripts/migrate-product-descriptions.ts",
     "audit:egress": "node scripts/audit-egress.mjs",
     "smoke:routes": "node scripts/smoke-routes.mjs",
     "test:supabase": "node --env-file-if-exists=.env.local scripts/test-supabase.mjs"
@@ -31,6 +32,7 @@
     "@payloadcms/storage-s3": "^3.86.0",
     "@supabase/supabase-js": "^2.0.0",
     "csv-parse": "^6.2.1",
+    "jsdom": "^29.1.1",
     "jose": "^5.10.0",
     "lucide-react": "^1.25.0",
     "next": "16.2.10",
@@ -52,7 +54,6 @@
     "@vitejs/plugin-react": "^6.0.3",
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
-    "jsdom": "^29.1.1",
     "pg": "8.20.0",
     "read-excel-file": "6.0.1",
     "tailwindcss": "^4",

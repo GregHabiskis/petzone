@@ -3,6 +3,7 @@
 import Script from 'next/script'
 import { useEffect, useState } from 'react'
 import { ANALYTICS_CONSENT_KEY, configureAnalytics, notifyAnalyticsReady } from '@/lib/tracking'
+import { AnalyticsPageViews } from './analytics-page-views'
 
 type Consent = 'accepted' | 'rejected' | 'unknown'
 
@@ -47,12 +48,13 @@ export function AnalyticsConsent({
       {consent === 'accepted' && !gtmID && ga4ID ? (
         <>
           <Script id="petzone-ga4-loader" src={`https://www.googletagmanager.com/gtag/js?id=${ga4ID}`} strategy="afterInteractive" />
-          <Script id="petzone-ga4-init" strategy="afterInteractive" onReady={notifyAnalyticsReady}>{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga4ID}',{anonymize_ip:true});`}</Script>
+          <Script id="petzone-ga4-init" strategy="afterInteractive" onReady={notifyAnalyticsReady}>{`window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};if(!window.__petzoneGa4Initialized){window.gtag('js',new Date());window.gtag('config','${ga4ID}',{anonymize_ip:true,send_page_view:false});window.__petzoneGa4Initialized=true;}`}</Script>
         </>
       ) : null}
       {consent === 'accepted' && !gtmID && metaPixelID ? (
-        <Script id="petzone-meta-pixel" strategy="afterInteractive" onReady={notifyAnalyticsReady}>{`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=true;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=true;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaPixelID}');fbq('track','PageView');`}</Script>
+        <Script id="petzone-meta-pixel" strategy="afterInteractive" onReady={notifyAnalyticsReady}>{`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=true;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=true;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');if(!window.__petzoneMetaPixelInitialized){fbq('init','${metaPixelID}');window.__petzoneMetaPixelInitialized=true;}`}</Script>
       ) : null}
+      {consent === 'accepted' && !gtmID && (ga4ID || metaPixelID) ? <AnalyticsPageViews /> : null}
       {consent === 'unknown' ? (
         <aside className="analytics-consent" role="dialog" aria-label="Analytics preferences">
           <p>{consentText || 'May we use privacy-conscious analytics to understand how Pet Zone is used? No analytics trackers load until you accept.'}</p>

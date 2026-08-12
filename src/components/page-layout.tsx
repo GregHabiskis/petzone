@@ -7,6 +7,7 @@ import { normalizeMediaURL } from '@/lib/media-url'
 import { getStorefrontPosts, type StorefrontPostSummary } from '@/lib/storefront-content'
 import { getStorefrontArchiveProducts, type StorefrontProductArchiveRequest } from '@/lib/storefront-products'
 import { APPLICATION_SLOTS, type ApplicationSlot, validateCMSHref } from '@/blocks/page-blocks'
+import { BlogPreviewCard } from './blog-preview-card'
 import { CMSRichText } from './cms-rich-text'
 import { ProductCard } from './product-card'
 
@@ -147,7 +148,7 @@ export async function PageLayout({ blocks = [], applicationSlots = {}, products,
        })}</div></section>
     }
     if (block.blockType === 'productArchive') return <section className="section shell" key={key}><BlockHeading block={block} /><div className="product-grid">{selectProducts(block, availableProducts).map((product) => <ProductCard product={product} key={product.id} />)}</div></section>
-     if (block.blockType === 'postArchive') return <section className="section shell" key={key}><BlockHeading block={block} /><div className="blog-grid">{selectPosts(block, availablePosts).map((post) => <article className="blog-card" key={post.id}><p className="eyebrow">{post.category}</p><h2 lang="bn">{post.title}</h2>{post.excerpt ? <p className="blog-card-excerpt" lang="bn">{post.excerpt}</p> : null}<Link href={`/blog/${post.slug}`}>বিস্তারিত পড়ুন →</Link></article>)}</div></section>
+     if (block.blockType === 'postArchive') return <section className="section shell" key={key}><BlockHeading block={block} /><div className="blog-grid">{selectPosts(block, availablePosts).map((post) => <BlogPreviewCard post={post} key={post.id} />)}</div></section>
     if (block.blockType === 'notice') return <section className="shell" key={key}><aside className={`cms-notice tone-${String(block.tone || 'information')}`}><CMSRichText data={block.content} /></aside></section>
     if (block.blockType === 'applicationSlot' && APPLICATION_SLOTS.includes(block.slot as ApplicationSlot)) return <div className="cms-application-slot" key={key}>{applicationSlots[block.slot as ApplicationSlot] ?? null}</div>
     return null

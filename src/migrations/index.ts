@@ -19,6 +19,11 @@ import * as migration_20260727_000000_remove_localization_complete_phase_2 from 
 import * as migration_20260731_130000_protect_last_admin from './20260731_130000_protect_last_admin';
 import * as migration_20260731_140000_add_order_workflow_events from './20260731_140000_add_order_workflow_events';
 import * as migration_20260804_000000_grant_categories_service_role_select from './20260804_000000_grant_categories_service_role_select';
+import * as migration_20260812_091500_repair_order_version_variant_columns from './20260812_091500_repair_order_version_variant_columns';
+import * as migration_20260812_120000_remove_em_dashes_from_content from './20260812_120000_remove_em_dashes_from_content';
+import * as migration_20260812_121500_repair_em_dash_cleanup_punctuation from './20260812_121500_repair_em_dash_cleanup_punctuation';
+import * as migration_20260812_130000_add_analytics_enable_flags from './20260812_130000_add_analytics_enable_flags';
+import * as migration_20260812_140000_add_popup_manager from './20260812_140000_add_popup_manager';
 
 export const migrations = [
   {
@@ -125,5 +130,30 @@ export const migrations = [
     up: migration_20260804_000000_grant_categories_service_role_select.up,
     down: migration_20260804_000000_grant_categories_service_role_select.down,
     name: '20260804_000000_grant_categories_service_role_select'
+  },
+  {
+    up: migration_20260812_091500_repair_order_version_variant_columns.up,
+    down: migration_20260812_091500_repair_order_version_variant_columns.down,
+    name: '20260812_091500_repair_order_version_variant_columns'
+  },
+  {
+    up: migration_20260812_120000_remove_em_dashes_from_content.up,
+    down: migration_20260812_120000_remove_em_dashes_from_content.down,
+    name: '20260812_120000_remove_em_dashes_from_content'
+  },
+  {
+    up: migration_20260812_121500_repair_em_dash_cleanup_punctuation.up,
+    down: migration_20260812_121500_repair_em_dash_cleanup_punctuation.down,
+    name: '20260812_121500_repair_em_dash_cleanup_punctuation'
+  },
+  {
+    up: migration_20260812_130000_add_analytics_enable_flags.up,
+    down: migration_20260812_130000_add_analytics_enable_flags.down,
+    name: '20260812_130000_add_analytics_enable_flags'
+  },
+  {
+    up: migration_20260812_140000_add_popup_manager.up,
+    down: migration_20260812_140000_add_popup_manager.down,
+    name: '20260812_140000_add_popup_manager'
   },
 ];

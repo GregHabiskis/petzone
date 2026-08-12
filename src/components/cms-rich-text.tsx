@@ -3,13 +3,13 @@ import { logPayloadDiagnostic } from '@/lib/payload-diagnostics'
 
 type RichTextData = React.ComponentProps<typeof RichText>['data']
 
-export function CMSRichText({ data, lang }: { data: unknown; lang?: string }) {
+export function CMSRichText({ data, lang, className }: { data: unknown; lang?: string; className?: string }) {
   if (!data) return null
   if (!isRichTextData(data)) {
     logPayloadDiagnostic({ event: 'payload-content-invalid', operation: 'CMSRichText', field: 'richText' }, new Error('Expected Lexical rich-text data'))
     return null
   }
-  return <div lang={lang}><RichText data={data as RichTextData} disableContainer /></div>
+  return <div className={['cms-rich-text-content', className].filter(Boolean).join(' ')} lang={lang}><RichText data={data as RichTextData} disableContainer /></div>
 }
 
 function isRichTextData(value: unknown): boolean {

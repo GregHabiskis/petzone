@@ -3,7 +3,7 @@
  *
  * Payload auto-adds `serverURL` to its CSRF allowlist. Cookies and the Origin header
  * treat `localhost` and `127.0.0.1` as different hosts, so a SITE_URL of one rejects
- * browser requests from the other — admin list GETs still work (often no Origin), but
+ * browser requests from the other. Admin list GETs still work (often no Origin), but
  * PATCH/POST (status changes, form state) fail with "not allowed" / "must be logged in".
  */
 export function siteOrigins(siteURL = process.env.NEXT_PUBLIC_SITE_URL): string[] {

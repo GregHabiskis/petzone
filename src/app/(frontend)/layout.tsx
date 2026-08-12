@@ -5,6 +5,7 @@ import { Footer } from '@/components/footer'
 import { GlobalActions } from '@/components/global-actions'
 import { Header } from '@/components/header'
 import { StoreProvider } from '@/components/store-provider'
+import { SitePopup } from '@/components/site-popup'
 import { siteSettingsMetadata } from '@/lib/metadata'
 import { getStorefrontSettings } from '@/lib/storefront-settings'
 import '../globals.css'
@@ -20,5 +21,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const settings = await getStorefrontSettings()
-  return <html lang="en" className={`${jakarta.variable} ${bengali.variable}`} suppressHydrationWarning><body><StoreProvider><Header announcement={settings.announcement} logo={settings.logo} /><main>{children}</main><Footer logo={settings.logo} phone={settings.contact.phone} email={settings.contact.email} content={settings.footer} settings={settings.footerSettings} /><GlobalActions whatsapp={settings.contact.whatsapp} /><AnalyticsConsent {...settings.analytics} /></StoreProvider></body></html>
+  return <html lang="en" className={`${jakarta.variable} ${bengali.variable}`} suppressHydrationWarning><body><StoreProvider><div id="site-content"><Header announcement={settings.announcement} logo={settings.logo} /><main>{children}</main><Footer logo={settings.logo} phone={settings.contact.phone} email={settings.contact.email} content={settings.footer} settings={settings.footerSettings} /><GlobalActions whatsapp={settings.contact.whatsapp} /><AnalyticsConsent {...settings.analytics} /></div><SitePopup /></StoreProvider></body></html>
 }

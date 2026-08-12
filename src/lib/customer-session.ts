@@ -58,7 +58,7 @@ export async function revokeCustomerSession(payload: Payload, headers: Headers):
       .filter((session) => session.id !== decoded.sid)
     await payload.update({ collection: 'customers', id: user.id, data: { sessions }, overrideAccess: true })
   } catch {
-    // Token already invalid or customer gone — the cookie is expired regardless.
+    // Token already invalid or customer gone. The cookie is expired regardless.
   }
 }
 

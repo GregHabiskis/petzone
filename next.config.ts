@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
     // Next 16 rejects local query strings unless localPatterns allows them.
     localPatterns: [
       { pathname: '/api/media/**' },
+      { pathname: '/api/popup-media/**' },
       { pathname: '/media/**' },
     ],
     remotePatterns: [

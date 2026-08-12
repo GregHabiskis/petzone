@@ -1,5 +1,5 @@
 /**
- * backup-media.ts — READ-ONLY Media backup script
+ * backup-media.ts: READ-ONLY Media backup script
  *
  * Downloads all Media files to a local backup directory by reading their
  * Payload URLs (which resolve through S3 storage). Outputs a manifest

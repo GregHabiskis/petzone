@@ -8,7 +8,7 @@ export const isStaff = ({ req: { user } }: Parameters<Access>[0]): boolean =>
 
 export const isAdmin = ({ req: { user } }: Parameters<Access>[0]): boolean =>
   isAdminUser(user)
-// Only admins may grant or change roles — editors must never self-promote.
+// Only admins may grant or change roles; editors must never self-promote.
 const isAdminField: FieldAccess = ({ req: { user } }) =>
   isAdminUser(user)
 

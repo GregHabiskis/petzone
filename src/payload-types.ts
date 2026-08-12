@@ -71,6 +71,7 @@ export interface Config {
     users: User;
     customers: Customer;
     media: Media;
+    'popup-media': PopupMedia;
     brands: Brand;
     categories: Category;
     products: Product;
@@ -81,6 +82,7 @@ export interface Config {
     'order-events': OrderEvent;
     appointments: Appointment;
     reviews: Review;
+    popups: Popup;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -91,6 +93,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    'popup-media': PopupMediaSelect<false> | PopupMediaSelect<true>;
     brands: BrandsSelect<false> | BrandsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
@@ -101,6 +104,7 @@ export interface Config {
     'order-events': OrderEventsSelect<false> | OrderEventsSelect<true>;
     appointments: AppointmentsSelect<false> | AppointmentsSelect<true>;
     reviews: ReviewsSelect<false> | ReviewsSelect<true>;
+    popups: PopupsSelect<false> | PopupsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -291,6 +295,31 @@ export interface Media {
       filename?: string | null;
     };
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "popup-media".
+ */
+export interface PopupMedia {
+  id: number;
+  /**
+   * Describe the promotional image for screen readers.
+   */
+  alt: string;
+  /**
+   * Optional internal note. Recommended image: 1080 × 1350 px (4:5). Maximum original file size: 300 KB.
+   */
+  caption?: string | null;
+  prefix?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -979,6 +1008,57 @@ export interface Review {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "popups".
+ */
+export interface Popup {
+  id: number;
+  /**
+   * Internal name used to identify this promotion in Payload Admin.
+   */
+  title: string;
+  /**
+   * Inactive popups never appear, even when their dates are valid.
+   */
+  active: boolean;
+  /**
+   * Recommended: 1080 × 1350 px (4:5). Maximum original file size: 300 KB.
+   */
+  image: number | PopupMedia;
+  /**
+   * Global popups are limited to public frontend pages. Checkout, cart, account, orders, registration, and tracking are excluded.
+   */
+  displayLocation: 'homepage' | 'product' | 'shop' | 'blog' | 'vet-care' | 'offer-zone' | 'global';
+  /**
+   * Required for Specific Product Page. The popup matches the selected Payload product ID.
+   */
+  product?: (number | null) | Product;
+  /**
+   * When omitted, the popup starts when it is created.
+   */
+  startAt?: string | null;
+  durationType: 'days' | 'weeks' | 'months' | 'permanent';
+  /**
+   * Positive whole number. Days, weeks, and months use calendar-aware scheduling.
+   */
+  duration?: number | null;
+  /**
+   * Calculated automatically from Start At, Duration Type, and Duration.
+   */
+  expiresAt?: string | null;
+  /**
+   * Higher priority wins when multiple active popups match the current page. Ties use newest creation time.
+   */
+  priority: number;
+  /**
+   * Optional internal path or HTTPS URL. Leave blank for an informational popup.
+   */
+  destinationURL?: string | null;
+  openLinkIn?: ('same_tab' | 'new_tab') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1012,6 +1092,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'popup-media';
+        value: number | PopupMedia;
       } | null)
     | ({
         relationTo: 'brands';
@@ -1052,6 +1136,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'reviews';
         value: number | Review;
+      } | null)
+    | ({
+        relationTo: 'popups';
+        value: number | Popup;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1211,6 +1299,24 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
             };
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "popup-media_select".
+ */
+export interface PopupMediaSelect<T extends boolean = true> {
+  alt?: T;
+  caption?: T;
+  prefix?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1627,6 +1733,26 @@ export interface ReviewsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "popups_select".
+ */
+export interface PopupsSelect<T extends boolean = true> {
+  title?: T;
+  active?: T;
+  image?: T;
+  displayLocation?: T;
+  product?: T;
+  startAt?: T;
+  durationType?: T;
+  duration?: T;
+  expiresAt?: T;
+  priority?: T;
+  destinationURL?: T;
+  openLinkIn?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1738,11 +1864,19 @@ export interface SiteSetting {
    */
   analytics?: {
     /**
-     * Paste a G- ID or the GA4 tracking URL/snippet.
+     * Loads direct GA4 tracking only after analytics consent. Keep disabled when GA4 is managed inside GTM.
+     */
+    enableGoogleAnalytics?: boolean | null;
+    /**
+     * Enter the GA4 Measurement ID, for example G-XXXXXXXXXX. Existing URL/snippet values are also normalized safely.
      */
     ga4MeasurementId?: string | null;
     /**
-     * Paste the numeric Pixel ID or a Meta tracking URL/snippet.
+     * Loads direct Meta Pixel tracking only after analytics consent. Keep disabled when Meta is managed inside GTM.
+     */
+    enableMetaPixel?: boolean | null;
+    /**
+     * Enter the numeric Meta Pixel ID, for example 123456789012345. Existing URL/snippet values are also normalized safely.
      */
     metaPixelId?: string | null;
     /**
@@ -1812,7 +1946,9 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   analytics?:
     | T
     | {
+        enableGoogleAnalytics?: T;
         ga4MeasurementId?: T;
+        enableMetaPixel?: T;
         metaPixelId?: T;
         googleTagManagerId?: T;
         consentText?: T;

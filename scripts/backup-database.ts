@@ -1,8 +1,8 @@
 /**
- * backup-database.ts — READ-ONLY database backup via Payload Local API
+ * backup-database.ts: READ-ONLY database backup via Payload Local API
  *
  * Exports every Payload collection's data to a timestamped JSON file.
- * This is a structural backup for migration safety — not a pg_dump
+ * This is a structural backup for migration safety, not a pg_dump
  * replacement for point-in-time recovery.
  *
  * For full PostgreSQL point-in-time recovery, use pg_dump directly:

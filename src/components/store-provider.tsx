@@ -20,7 +20,7 @@ const StoreContext = createContext<StoreContextValue | null>(null)
 
 const CART_STORAGE_KEY = 'petzone-cart-v2'
 
-/** Persisted cart data is untrusted input — validate the shape before rendering. */
+/** Persisted cart data is untrusted input; validate the shape before rendering. */
 function sanitizeCartItem(value: unknown): CartItem | null {
   if (!value || typeof value !== 'object') return null
   const item = value as { product?: unknown; variant?: unknown; quantity?: unknown }

@@ -10,11 +10,11 @@ import {
   groupWooProducts,
   inferWeightGrams,
   parseWooCommerceCSV,
-  plainTextFromHTML,
   productImagePaths,
   workbookFallbackPrice,
   type WooSourceRecord,
 } from '../src/lib/woocommerce-import'
+import { getPayloadLexicalEditorConfig, normalizeProductDescription, normalizeProductPlainText } from '../src/lib/product-description'
 
 const SOURCE_ROOT = '/home/jimmy/Projects/0Petzone-product-import'
 const LEGACY_ROOT = '/home/jimmy/Projects/0-PetZone-Website-Redesign'
@@ -289,15 +289,15 @@ function resolveWeight(record: WooSourceRecord, context: string, workbook?: Work
   if (override) return override
   const explicit = explicitWeight(record)
   if (explicit) return explicit
-  const descriptions = `${record.fields.Name} ${plainTextFromHTML(record.fields['Short description'] ?? '')} ${plainTextFromHTML(record.fields.Description ?? '')}`
+  const descriptions = `${record.fields.Name} ${normalizeProductPlainText(record.fields['Short description'] ?? '')} ${normalizeProductPlainText(record.fields.Description ?? '')}`
   const multipack = descriptions.match(/\d+(?:\.\d+)?\s*(?:kg|g)\s*(?:x|×|\*)\s*\d+|\d+\s*(?:(?:pieces?|pcs|sachets?|packs?)\s*)?(?:x|×|\*)\s*\d+(?:\.\d+)?\s*(?:kg|g)/i)?.[0]
   const multipackWeight = multipack ? inferWeightGrams(multipack) : undefined
   if (multipackWeight != null) return { grams: multipackWeight, source: 'description_multipack' }
   const title = inferWeightGrams(record.fields.Name)
   if (title != null) return { grams: title, source: 'title' }
-  const shortDescription = inferWeightGrams(plainTextFromHTML(record.fields['Short description'] ?? ''))
+  const shortDescription = inferWeightGrams(normalizeProductPlainText(record.fields['Short description'] ?? ''))
   if (shortDescription != null) return { grams: shortDescription, source: 'short_description' }
-  const description = plainTextFromHTML(record.fields.Description ?? '')
+  const description = normalizeProductPlainText(record.fields.Description ?? '')
   const labelledDescription = description.match(/(?:net\s*(?:wt|weight)|package\s*size|pack\s*size|weight)\s*:?\s*\d+(?:\.\d+)?\s*(?:kg|g|ml|l)\b/i)?.[0]
   const labelled = labelledDescription ? inferWeightGrams(labelledDescription) : undefined
   if (labelled != null) return { grams: labelled, source: 'labelled_description' }
@@ -368,16 +368,6 @@ function urlMap(): Map<string, { slug: string; url: string }> {
 function mediaFilename(relativePath: string): string {
   const hash = createHash('sha1').update(relativePath).digest('hex').slice(0, 10)
   return `wp-${hash}-${basename(relativePath).replace(/[^a-zA-Z0-9._-]+/g, '-')}`.slice(-240)
-}
-
-function lexicalText(value: string) {
-  if (!value) return undefined
-  const children = value.split(/\n{2,}/).filter(Boolean).map((text) => ({
-    type: 'paragraph', format: '', indent: 0, version: 1, direction: null,
-    textFormat: 0, textStyle: '',
-    children: [{ type: 'text', format: 0, style: '', mode: 'normal', detail: 0, version: 1, text }],
-  }))
-  return { root: { type: 'root', format: '', indent: 0, version: 1, direction: null, children } }
 }
 
 async function resolveProducts(): Promise<{ products: ResolvedProduct[]; errors: string[]; warnings: string[] }> {
@@ -460,8 +450,8 @@ async function resolveProducts(): Promise<{ products: ResolvedProduct[]; errors:
       canonical: `/product/${slug}`,
       sku: productSKU,
       productType: group.effectiveType,
-      description: plainTextFromHTML(record.fields.Description ?? ''),
-      shortDescription: plainTextFromHTML(record.fields['Short description'] ?? ''),
+      description: record.fields.Description ?? '',
+      shortDescription: normalizeProductPlainText(record.fields['Short description'] ?? ''),
       brand: brand(record),
       categories: categories(record),
       petTypes: petTypes(record),
@@ -573,6 +563,7 @@ async function commitProducts(
   taxonomies: Awaited<ReturnType<typeof resolveTaxonomies>>,
   media: Map<string, number>,
 ) {
+  const editorConfig = getPayloadLexicalEditorConfig(payload)
   const existing = await allDocs(payload, 'products')
   const bySKU = new Map(existing.filter((doc) => doc.sku).map((doc) => [String(doc.sku).toLowerCase(), doc]))
   const bySlug = new Map(existing.filter((doc) => doc.slug).map((doc) => [String(doc.slug).toLowerCase(), doc]))
@@ -603,7 +594,7 @@ async function commitProducts(
         productType: product.productType,
         attributes: product.attributes,
         featured: product.featured,
-        description: lexicalText(product.description),
+        description: normalizeProductDescription(product.description, { editorConfig }),
         shortDescription: product.shortDescription,
         brand: taxonomies.brands.get(product.brand),
         categories: product.categories.map((category) => taxonomies.categories.get(category)),

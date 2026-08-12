@@ -285,11 +285,23 @@ describe('public Payload reader query shapes', () => {
   })
 
   it('selects only safe public settings fields', async () => {
-    await getStorefrontSettings()
+    mocks.findGlobal.mockResolvedValueOnce({
+      contact: {},
+      uiCopy: {},
+      analytics: {
+        ga4MeasurementId: 'G-LEGACY123',
+        metaPixelId: '123456789',
+        enableGoogleAnalytics: undefined,
+        enableMetaPixel: false,
+      },
+    })
+    const settings = await getStorefrontSettings()
     const query = mocks.findGlobal.mock.calls[0][0]
     expect(query).toMatchObject({ slug: 'site-settings', depth: 1, overrideAccess: false })
     expect(query.select).toMatchObject({ announcement: true, footer: true, footerSettings: expect.any(Object), analytics: true })
     expect(query.select).not.toHaveProperty('navigation')
     expect(query.select.contact).not.toHaveProperty('address')
+    expect(settings.analytics.ga4ID).toBe('G-LEGACY123')
+    expect(settings.analytics).not.toHaveProperty('metaPixelID')
   })
 })
