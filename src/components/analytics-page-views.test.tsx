@@ -36,4 +36,12 @@ describe('AnalyticsPageViews', () => {
     act(() => view.rerender(<AnalyticsPageViews />))
     expect(mocks.trackPageView).toHaveBeenCalledWith('/shop', '')
   })
+
+  it('passes the raw route query to the central sanitizer', () => {
+    mocks.pathname = '/reset-password'
+    mocks.searchParams = new URLSearchParams('token=secret&next=%2Faccount')
+    const view = render(<AnalyticsPageViews />)
+    expect(mocks.trackPageView).toHaveBeenCalledWith('/reset-password', 'token=secret&next=%2Faccount')
+    view.unmount()
+  })
 })

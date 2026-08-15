@@ -13,7 +13,7 @@ for (const requiredImport of [
   }
 }
 
-for (const path of ['/', '/api/health', '/checkout', '/admin']) {
+for (const path of ['/', '/api/health', '/checkout', '/admin', '/forgot-password', '/reset-password', '/verify-email']) {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     console.log(`${path} attempt ${attempt}: requesting`)
     const response = await fetch(`${baseURL}${path}`, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' })

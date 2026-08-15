@@ -9,10 +9,9 @@ import { RegistrationForm } from './registration-form'
 describe('RegistrationForm', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('automatically signs new accounts into the customers collection', async () => {
+  it('confirms verification is required after creating an account', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ username: '01712345678' }), { status: 201 }))
-      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     render(<RegistrationForm />)
 
@@ -25,10 +24,7 @@ describe('RegistrationForm', () => {
     }
     fireEvent.submit(screen.getByRole('button', { name: 'Create account' }).closest('form')!)
 
-    await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/store/login',
-      expect.any(Object),
-    ))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Check your email'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

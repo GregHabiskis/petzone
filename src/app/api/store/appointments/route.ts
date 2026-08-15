@@ -1,8 +1,13 @@
+import { commitTransaction, createLocalReq, initTransaction, killTransaction, type Payload, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import { getCustomerFromHeaders } from '@/lib/customer-session'
 import { getPayloadClient } from '@/lib/payload-client'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
+import { getEmailRouting } from '@/lib/email-config'
+import { createNotificationIntent } from '@/lib/notification-data'
+import { notificationSubject } from '@/lib/notification-delivery'
+import { queueNotificationDelivery } from '@/lib/notification-job'
 
 const schema = z.object({
   ownerName: z.string().trim().min(2).max(160),
@@ -33,10 +38,34 @@ export async function POST(request: Request) {
     return Response.json({ error: firstError, issues: fieldErrors }, { status: 400 })
   }
 
-  const appointment = await payload.create({
-    collection: 'appointments',
-    data: { ...parsed.data, customer: user.id, status: 'requested' },
-    overrideAccess: true,
-  })
+  const req = await createLocalReq({ user }, payload)
+  const startedTransaction = await initTransaction(req)
+  if (!startedTransaction) return Response.json({ error: 'Could not save the request. Please try again.' }, { status: 500 })
+  let appointment: { id: number | string; status?: string }
+  let notificationId: number | string | undefined
+  try {
+    appointment = await payload.create({
+      collection: 'appointments',
+      data: { ...parsed.data, customer: user.id, status: 'requested' },
+      overrideAccess: true,
+      req,
+    }) as unknown as { id: number | string; status?: string }
+    const routing = getEmailRouting()
+    const intent = await createNotificationIntent(payload, {
+      eventKey: `appointment:${String(appointment.id)}:requested`,
+      kind: 'appointment_request',
+      recipient: routing.adminOrderEmail,
+      ...(routing.replyTo ? { replyTo: routing.replyTo } : {}),
+      subject: notificationSubject('appointment_request'),
+      payload: parsed.data,
+      customer: user.id,
+    }, req)
+    if (intent.created) notificationId = intent.id
+    await commitTransaction(req as PayloadRequest & { payload: Payload })
+  } catch {
+    await killTransaction(req as PayloadRequest & { payload: Payload }).catch(() => undefined)
+    return Response.json({ error: 'Could not save the request. Please try again.' }, { status: 500 })
+  }
+  if (notificationId !== undefined) await queueNotificationDelivery(payload, notificationId).catch(() => undefined)
   return Response.json({ id: appointment.id, status: appointment.status }, { status: 201 })
 }

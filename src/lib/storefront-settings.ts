@@ -115,13 +115,8 @@ async function readStorefrontSettings(): Promise<StorefrontSettings> {
   const uiCopy = isRecord(settings.uiCopy) ? settings.uiCopy : {}
   const ga4ID = normalizeGA4ID(stringValue(analytics.ga4MeasurementId))
   const metaPixelID = normalizeMetaPixelID(stringValue(analytics.metaPixelId))
-  // Keep pre-migration records active during a rolling deploy.
-  const ga4Enabled = analytics.enableGoogleAnalytics == null
-    ? Boolean(ga4ID)
-    : analytics.enableGoogleAnalytics === true
-  const metaPixelEnabled = analytics.enableMetaPixel == null
-    ? Boolean(metaPixelID)
-    : analytics.enableMetaPixel === true
+  const ga4Enabled = analytics.enableGoogleAnalytics === true
+  const metaPixelEnabled = analytics.enableMetaPixel === true
 
   return {
     ...(stringValue(settings.announcement) ? { announcement: stringValue(settings.announcement) } : {}),

@@ -8,7 +8,7 @@ async function initializePayload(): Promise<Payload> {
     import('payload'),
     import('@payload-config'),
   ])
-  return getPayload({ config })
+  return getPayload({ config, cron: true })
 }
 
 /**
@@ -35,4 +35,15 @@ export function getPayloadClient(operation = 'unknown'): Promise<Payload> {
   })
   payloadPromise = tracked
   return tracked
+}
+
+/** Initialize Payload's process-local cron runner without leaking startup errors. */
+export async function ensurePayloadWorker(operation = 'payload-worker'): Promise<boolean> {
+  try {
+    await getPayloadClient(operation)
+    return true
+  } catch {
+    // getPayloadClient logs the sanitized diagnostic and clears the failed promise.
+    return false
+  }
 }

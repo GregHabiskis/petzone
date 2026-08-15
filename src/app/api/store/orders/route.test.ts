@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   killTransaction: vi.fn(async () => undefined),
   acquireAdvisoryLocks: vi.fn(async () => undefined),
   logPayloadDiagnostic: vi.fn(),
+  createOrderNotificationIntents: vi.fn(async () => []),
+  queueNotificationDelivery: vi.fn(async () => undefined),
 }))
 
 vi.mock('@payload-config', () => ({ default: {} }))
@@ -33,6 +35,8 @@ vi.mock('@/lib/request-security', () => ({
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit, rateLimitResponse: vi.fn(() => new Response(null, { status: 429 })) }))
 vi.mock('@/lib/advisory-locks', () => ({ acquireAdvisoryLocks: mocks.acquireAdvisoryLocks }))
 vi.mock('@/lib/payload-diagnostics', () => ({ logPayloadDiagnostic: mocks.logPayloadDiagnostic }))
+vi.mock('@/lib/order-notifications', () => ({ createOrderNotificationIntents: mocks.createOrderNotificationIntents }))
+vi.mock('@/lib/notification-job', () => ({ queueNotificationDelivery: mocks.queueNotificationDelivery }))
 
 import { POST } from './route'
 
@@ -136,7 +140,7 @@ describe('POST /api/store/orders', () => {
       const p = setupHappyPath()
       const res = await POST(makeRequest(validBody))
       expect(res.status).toBe(201)
-      expect(p.create).toHaveBeenCalledTimes(1)
+      expect(p.create.mock.calls.filter(([args]) => (args as Record<string, unknown>).collection === 'orders')).toHaveLength(1)
     })
 
     it('returns the original order (200) on retry with same key', async () => {
@@ -152,7 +156,23 @@ describe('POST /api/store/orders', () => {
 
       const second = await POST(makeRequest(validBody))
       expect(second.status).toBe(200)
-      expect(p.create).toHaveBeenCalledTimes(1)
+      expect(p.create.mock.calls.filter(([args]) => (args as Record<string, unknown>).collection === 'orders')).toHaveLength(1)
+    })
+
+    it('does not create or queue notification intents on an idempotency replay', async () => {
+      const p = setupHappyPath()
+      mocks.createOrderNotificationIntents.mockResolvedValueOnce([501, 502] as never)
+      await POST(makeRequest(validBody))
+      expect(mocks.createOrderNotificationIntents).toHaveBeenCalledTimes(1)
+      expect(mocks.queueNotificationDelivery).toHaveBeenCalledTimes(2)
+
+      p.find.mockImplementation(async (args: Record<string, unknown>) => {
+        if (args.collection === 'products') return { docs: [activeProduct], totalDocs: 1 }
+        return { docs: [{ id: 100, orderNumber: 'PZ-REPLAY', total: 1018.5 }], totalDocs: 1 }
+      })
+      await POST(makeRequest(validBody))
+      expect(mocks.createOrderNotificationIntents).toHaveBeenCalledTimes(1)
+      expect(mocks.queueNotificationDelivery).toHaveBeenCalledTimes(2)
     })
 
     it('returns existing order even if payload differs but key matches', async () => {
@@ -168,7 +188,7 @@ describe('POST /api/store/orders', () => {
       const body = { ...validBody, contact: { ...validBody.contact, firstName: 'Changed' } }
       const res = await POST(makeRequest(body))
       expect(res.status).toBe(200)
-      expect(p.create).toHaveBeenCalledTimes(1)
+      expect(p.create.mock.calls.filter(([args]) => (args as Record<string, unknown>).collection === 'orders')).toHaveLength(1)
     })
 
     it('creates separate orders for different keys with same cart', async () => {
@@ -187,7 +207,7 @@ describe('POST /api/store/orders', () => {
       const body2 = { ...validBody, idempotencyKey: ID_KEY_3 }
       const r2 = await POST(makeRequest(body2))
       expect(r2.status).toBe(201)
-      expect(p.create).toHaveBeenCalledTimes(2)
+      expect(p.create.mock.calls.filter(([args]) => (args as Record<string, unknown>).collection === 'orders')).toHaveLength(2)
     })
 
     it('creates a fresh order after a failed transaction rolls back', async () => {
@@ -341,8 +361,8 @@ describe('POST /api/store/orders', () => {
       let storedBkashId = ''
       p.create.mockImplementation(async (args: Record<string, unknown>) => {
         const d = args.data as Record<string, unknown>
-        storedBkashId = d.bkashTransactionId as string
-        return { id: 100, orderNumber: d.orderNumber as string, total: d.total as number }
+        if ((args.collection as string) === 'orders') storedBkashId = d.bkashTransactionId as string
+        return { id: 100, orderNumber: d.orderNumber as string, total: d.total as number, ...d }
       })
       p.find.mockImplementation(async (args: Record<string, unknown>) => {
     const collection = args.collection as string

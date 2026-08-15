@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import Link from 'next/link'
 
 type Props = { redirectTo?: string; compact?: boolean }
 
@@ -32,6 +33,7 @@ export function LoginForm({ redirectTo, compact = false }: Props) {
     {!compact && <><p className="eyebrow">CUSTOMER LOGIN</p><h2>Welcome back.</h2></>}
     <div className="field"><label htmlFor="login-identifier">Phone number or email</label><input id="login-identifier" name="identifier" autoComplete="username" required /></div>
     <div className="field"><label htmlFor="login-password">Password</label><input id="login-password" name="password" type="password" autoComplete="current-password" required /></div>
+    {!compact && <p><Link href="/forgot-password">Forgot your password?</Link></p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="card-actions"><button className="primary-button" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button></div>
   </form>

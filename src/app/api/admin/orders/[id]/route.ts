@@ -6,6 +6,8 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { OrderWorkflowError, validateOrderTransition } from '@/lib/order-workflow'
 import { getPayloadClient } from '@/lib/payload-client'
 import { readBoundedJson } from '@/lib/request-security'
+import { createOrderNotificationIntents } from '@/lib/order-notifications'
+import { queueNotificationDelivery } from '@/lib/notification-job'
 
 const schema = z.object({
   status: z.enum(['received', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']).optional(),
@@ -83,24 +85,33 @@ export async function POST(
       occurredAt,
     }
 
+    const orderEventIds: { order_status?: number | string; payment_status?: number | string } = {}
     if (parsed.data.status) {
-      await payload.create({
+      const statusEvent = await payload.create({
         collection: 'order-events',
         data: { ...eventBase, eventType: 'status', status: parsed.data.status },
         overrideAccess: true,
         req,
       })
+      orderEventIds.order_status = (statusEvent as { id: number | string }).id
     }
     if (parsed.data.paymentStatus) {
-      await payload.create({
+      const paymentEvent = await payload.create({
         collection: 'order-events',
         data: { ...eventBase, eventType: 'payment', paymentStatus: parsed.data.paymentStatus },
         overrideAccess: true,
         req,
       })
+      orderEventIds.payment_status = (paymentEvent as { id: number | string }).id
     }
 
+    const notificationKinds = [
+      ...(parsed.data.status ? ['order_status' as const] : []),
+      ...(parsed.data.paymentStatus ? ['payment_status' as const] : []),
+    ]
+    const notificationIds = await createOrderNotificationIntents(payload, updated, notificationKinds, parsed.data.reason, parsed.data.note, req, orderEventIds)
     await commitTransaction(req as PayloadRequest & { payload: Payload })
+    for (const notificationId of notificationIds) await queueNotificationDelivery(payload, notificationId).catch(() => undefined)
     return Response.json({ order: updated }, { status: 200 })
   } catch (error) {
     await killTransaction(req as PayloadRequest & { payload: Payload }).catch(() => undefined)

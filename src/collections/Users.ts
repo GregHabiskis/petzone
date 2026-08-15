@@ -17,6 +17,18 @@ export const Users: CollectionConfig = {
   auth: {
     cookies: { sameSite: 'Lax', secure: process.env.NODE_ENV === 'production' },
     loginWithUsername: { allowEmailLogin: true, requireEmail: false, requireUsername: true },
+    forgotPassword: {
+      // Payload 3.86 exposes only generateEmailHTML for native auth mail. The
+      // template text output is retained for the shared email contract, but is
+      // not consumed by this native auth callback.
+      generateEmailHTML: async (args) => {
+        const { token, user } = args || {}
+        const { forgotPasswordEmail } = await import('@/lib/email-templates')
+        const { absoluteURL } = await import('@/lib/email-html')
+        return forgotPasswordEmail({ firstName: typeof user?.username === 'string' ? user.username : undefined, resetURL: absoluteURL(`/admin/reset/${encodeURIComponent(token || '')}`) }).html
+      },
+      generateEmailSubject: () => 'Reset your Pet Zone password',
+    },
   },
   admin: { useAsTitle: 'username', defaultColumns: ['username', 'email', 'role'] },
   access: {
@@ -47,8 +59,30 @@ export const Customers: CollectionConfig = {
   slug: 'customers',
   auth: {
     cookies: { sameSite: 'Lax', secure: process.env.NODE_ENV === 'production' },
+    // Keep legacy phone-only accounts readable; new registrations enforce email in the route.
     loginWithUsername: { allowEmailLogin: true, requireEmail: false, requireUsername: true },
     tokenExpiration: 60 * 60 * 24 * 7, // 7 days
+    verify: {
+      generateEmailHTML: async (args) => {
+        const { token, user } = args || {}
+        const { verificationEmail } = await import('@/lib/email-templates')
+        const { absoluteURL } = await import('@/lib/email-html')
+        return verificationEmail({ firstName: typeof user?.firstName === 'string' ? user.firstName : undefined, verificationURL: absoluteURL(`/verify-email#token=${encodeURIComponent(token || '')}`) }).html
+      },
+      generateEmailSubject: () => 'Verify your Pet Zone email',
+    },
+    forgotPassword: {
+      // Payload 3.86 exposes only generateEmailHTML for native auth mail. The
+      // template text output is retained for the shared email contract, but is
+      // not consumed by this native auth callback.
+      generateEmailHTML: async (args) => {
+        const { token, user } = args || {}
+        const { forgotPasswordEmail } = await import('@/lib/email-templates')
+        const { absoluteURL } = await import('@/lib/email-html')
+        return forgotPasswordEmail({ firstName: typeof user?.firstName === 'string' ? user.firstName : undefined, resetURL: absoluteURL(`/reset-password#token=${encodeURIComponent(token || '')}`) }).html
+      },
+      generateEmailSubject: () => 'Reset your Pet Zone password',
+    },
   },
   admin: { hidden: true, useAsTitle: 'phone', defaultColumns: ['firstName', 'lastName', 'phone', 'email'] },
   access: {

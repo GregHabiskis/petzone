@@ -9,6 +9,8 @@ import { getPayloadClient } from '@/lib/payload-client'
 import { PayloadCartUnavailableError, resolvePayloadCart } from '@/lib/payload-cart'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { getClientIp, isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
+import { createOrderNotificationIntents } from '@/lib/order-notifications'
+import { queueNotificationDelivery } from '@/lib/notification-job'
 
 const optionalNullableString = (max: number) => z.preprocess((value) => value === null ? undefined : value, z.string().trim().max(max).optional())
 
@@ -73,7 +75,7 @@ async function placeOrder(
   parsed: z.infer<typeof schema>,
   couponCode: string | undefined,
   requestId: string,
-): Promise<{ order: OrderDoc; created: boolean }> {
+): Promise<{ order: OrderDoc; created: boolean; notificationIds: number[] }> {
   const req = await createLocalReq({ user }, payload)
   let startedTransaction = false
   let stage = 'transaction-start'
@@ -102,7 +104,7 @@ async function placeOrder(
       stage = 'idempotency-replay'
       await killTransaction(req as PayloadRequest & { payload: Payload })
       startedTransaction = false
-      return { order: existing.docs[0] as unknown as OrderDoc, created: false }
+      return { order: existing.docs[0] as unknown as OrderDoc, created: false, notificationIds: [] }
     }
 
     // Resolve identity without checking stock so product locks can be acquired
@@ -214,9 +216,10 @@ async function placeOrder(
       req,
     })
     stage = 'commit'
+    const notificationIds = await createOrderNotificationIntents(payload, order, ['order_confirmation', 'admin_new_order'], undefined, undefined, req)
     await commitTransaction(req as PayloadRequest & { payload: Payload })
     startedTransaction = false
-    return { order: order as unknown as OrderDoc, created: true }
+    return { order: order as unknown as OrderDoc, created: true, notificationIds }
   } catch (error) {
     if (startedTransaction) await killTransaction(req as PayloadRequest & { payload: Payload }).catch(() => undefined)
     logPayloadDiagnostic({
@@ -274,7 +277,8 @@ export async function POST(request: Request) {
 
   const couponCode = parsed.data.couponCode ? normalizeCouponCode(parsed.data.couponCode) : undefined
   try {
-    const { order, created } = await placeOrder(payload, user, parsed.data, couponCode, requestId)
+    const { order, created, notificationIds } = await placeOrder(payload, user, parsed.data, couponCode, requestId)
+    for (const notificationId of notificationIds) await queueNotificationDelivery(payload, notificationId).catch(() => undefined)
     return Response.json({ orderNumber: order.orderNumber, total: order.total }, { status: created ? 201 : 200, headers: { 'x-request-id': requestId } })
   } catch (error) {
     if (error instanceof OrderRejected) return Response.json({ error: error.message, requestId }, { status: 400, headers: { 'x-request-id': requestId } })

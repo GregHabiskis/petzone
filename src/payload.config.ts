@@ -17,8 +17,12 @@ import { Coupons } from './collections/Coupons'
 import { Reviews } from './collections/Reviews'
 import { PopupMedia } from './collections/PopupMedia'
 import { Popups } from './collections/Popups'
+import { Notifications } from './collections/Notifications'
 import { siteOrigins } from './lib/site-origins'
 import { logPayloadDiagnostic } from './lib/payload-diagnostics'
+import { createTitanEmailAdapter } from './lib/titan-email'
+import { NOTIFICATION_QUEUE, notificationTasks } from './lib/notification-job'
+import { isStaff } from './collections/Users'
 
 nextEnv.loadEnvConfig(process.cwd())
 
@@ -54,7 +58,7 @@ export default buildConfig({
       },
     },
   },
-  collections: [Users, Customers, Media, PopupMedia, Brands, Categories, Products, Pages, Posts, Coupons, Orders, OrderEvents, Appointments, Reviews, Popups],
+  collections: [Users, Customers, Media, PopupMedia, Brands, Categories, Products, Pages, Posts, Coupons, Orders, OrderEvents, Appointments, Reviews, Popups, Notifications],
   globals: [SiteSettings],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
@@ -82,6 +86,16 @@ export default buildConfig({
     },
     push: false,
   }),
+  email: createTitanEmailAdapter(),
+  jobs: {
+    tasks: notificationTasks,
+    autoRun: [{ cron: '* * * * *', queue: NOTIFICATION_QUEUE, limit: 10, silent: { info: true, error: false } }],
+    access: {
+      cancel: isStaff,
+      queue: isStaff,
+      run: isStaff,
+    },
+  },
   sharp: sharp as unknown as NonNullable<import('payload').Config['sharp']>,
   plugins: [
     s3Storage({

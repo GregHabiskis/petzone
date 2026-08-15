@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   commitTransaction: vi.fn(async () => undefined),
   killTransaction: vi.fn(async () => undefined),
   acquireAdvisoryLocks: vi.fn(async () => undefined),
+  createOrderNotificationIntents: vi.fn(async () => []),
 }))
 
 vi.mock('@payload-config', () => ({ default: {} }))
@@ -35,6 +36,7 @@ vi.mock('@/lib/admin-product-csv', () => ({
 vi.mock('@/lib/request-security', () => ({ readBoundedJson: mocks.readBoundedJson }))
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit, rateLimitResponse: mocks.rateLimitResponse }))
 vi.mock('@/lib/advisory-locks', () => ({ acquireAdvisoryLocks: mocks.acquireAdvisoryLocks }))
+vi.mock('@/lib/order-notifications', () => ({ createOrderNotificationIntents: mocks.createOrderNotificationIntents }))
 
 import { POST } from './route'
 
@@ -108,6 +110,15 @@ describe('POST /api/admin/orders/[id]', () => {
         reason: 'Customer requested cancellation',
       }),
     }))
+    expect(mocks.createOrderNotificationIntents).toHaveBeenCalledWith(
+      payload,
+      expect.objectContaining({ status: 'cancelled' }),
+      ['order_status'],
+      'Customer requested cancellation',
+      'Support ticket 42',
+      expect.objectContaining({ context: { orderCommand: true } }),
+      { order_status: 99 },
+    )
     expect(mocks.commitTransaction).toHaveBeenCalledTimes(1)
   })
 

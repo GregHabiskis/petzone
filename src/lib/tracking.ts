@@ -1,4 +1,5 @@
 import { cartItemPrice, type CartItem } from './commerce'
+import { sanitizeSensitiveAuthSearch } from './sensitive-query-params'
 
 export const ANALYTICS_CONSENT_KEY = 'petzone-analytics-consent-v1'
 
@@ -51,6 +52,10 @@ let analyticsConfig: AnalyticsConfig | null = null
 let pendingEvents: PendingEvent[] = []
 let pendingPageViews: PendingPageView[] = []
 
+function hasConfiguredTracker(config: AnalyticsConfig | null): config is AnalyticsConfig {
+  return Boolean(config?.ga4ID || config?.gtmID || config?.metaPixelID)
+}
+
 export function normalizeGA4ID(value: string | null | undefined): string | undefined {
   return value?.toUpperCase().match(/\bG-[A-Z0-9]{4,20}\b/)?.[0]
 }
@@ -87,9 +92,13 @@ export function safeSearchTerm(value: string): string | undefined {
   return term
 }
 
+export function sanitizeAnalyticsSearch(search: string): string {
+  return sanitizeSensitiveAuthSearch(search)
+}
+
 export function configureAnalytics(config: AnalyticsConfig | null) {
-  analyticsConfig = config
-  if (!config) {
+  analyticsConfig = hasConfiguredTracker(config) ? config : null
+  if (!analyticsConfig) {
     pendingEvents = []
     pendingPageViews = []
     return
@@ -102,12 +111,15 @@ export function notifyAnalyticsReady() {
 }
 
 export function trackPageView(pathname: string, search = '') {
-  if (typeof window === 'undefined' || localStorage.getItem(ANALYTICS_CONSENT_KEY) !== 'accepted') return
+  if (typeof window === 'undefined' || !analyticsConfig || localStorage.getItem(ANALYTICS_CONSENT_KEY) !== 'accepted') return
   if (!pathname) return
-  const pagePath = `${pathname}${search ? `?${search}` : ''}`
+  const [pathnameWithoutSearch, pathnameSearch = ''] = pathname.split('?', 2)
+  const safePathname = pathnameWithoutSearch || '/'
+  const safeSearch = sanitizeAnalyticsSearch([pathnameSearch, search].filter(Boolean).join('&'))
+  const pagePath = `${safePathname}${safeSearch ? `?${safeSearch}` : ''}`
   pendingPageViews.push({
-    pathname,
-    search,
+    pathname: safePathname,
+    search: safeSearch,
     pageLocation: `${window.location.origin}${pagePath}`,
     pageTitle: document.title,
   })
@@ -115,7 +127,7 @@ export function trackPageView(pathname: string, search = '') {
 }
 
 export function trackEcommerceEvent(event: EcommerceEvent) {
-  if (typeof window === 'undefined' || localStorage.getItem(ANALYTICS_CONSENT_KEY) !== 'accepted') return
+  if (typeof window === 'undefined' || !analyticsConfig || localStorage.getItem(ANALYTICS_CONSENT_KEY) !== 'accepted') return
   if (event.name === 'purchase') {
     if (sessionStorage.getItem(`petzone-analytics-purchase:${event.transaction_id}`)) return
     if (pendingEvents.some((pending) => pending.event.name === 'purchase' && pending.event.transaction_id === event.transaction_id)) return
@@ -172,7 +184,8 @@ function flushPendingPageViews() {
   pendingPageViews = pendingPageViews.filter((pageView) => {
     if (!analyticsConfig?.ga4ID) pageView.gaSent = true
     else if (!pageView.gaSent && analyticsWindow.gtag) {
-      const pagePath = `${pageView.pathname}${pageView.search ? `?${pageView.search}` : ''}`
+      const safeSearch = sanitizeAnalyticsSearch(pageView.search)
+      const pagePath = `${pageView.pathname}${safeSearch ? `?${safeSearch}` : ''}`
       analyticsWindow.gtag('event', 'page_view', {
         page_path: pagePath,
         page_location: pageView.pageLocation,

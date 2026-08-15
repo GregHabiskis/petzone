@@ -20,4 +20,10 @@ describe('Payload diagnostics', () => {
     expect(output).not.toContain('db-password')
     expect(output).not.toContain('super-secret')
   })
+
+  it('redacts authentication tokens in diagnostic URLs', () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    logPayloadDiagnostic({ event: 'payload-initialization-failed', operation: 'test-token' }, new Error('GET /reset-password?token=auth-secret&next=%2Faccount'))
+    expect(String(errorLog.mock.calls[0]?.[0])).not.toContain('auth-secret')
+  })
 })

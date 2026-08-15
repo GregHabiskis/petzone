@@ -30,6 +30,7 @@ export async function getCustomerFromHeaders(payload: Payload, headers: Headers)
     if (typeof id !== 'number' && typeof id !== 'string') return null
     const user = await payload.findByID({ collection: 'customers', id, depth: 0 })
     if (!user) return null
+    if (user._verified !== true) return null
     // Session-enabled collections require the token's session to still exist.
     const sessions = (user as { sessions?: { id: string }[] }).sessions || []
     if (!decoded.sid || !sessions.some((session) => session.id === decoded.sid)) return null

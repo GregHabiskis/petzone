@@ -10,7 +10,7 @@ const schema = z.object({
   city: z.string().trim().min(2).max(100),
   postalCode: z.string().trim().min(3).max(12),
   phone: z.string().trim().regex(/^(?:\+?88)?01[3-9]\d{8}$/, 'Enter a valid Bangladesh mobile number'),
-  email: z.union([z.literal(''), z.email()]).optional(),
+  email: z.email(),
   password: z.string().min(8).max(128),
 })
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
         postalCode: parsed.data.postalCode,
         phone,
         username: phone,
-        email: parsed.data.email || undefined,
+        email: parsed.data.email,
         password: parsed.data.password,
       },
       overrideAccess: true,
@@ -58,5 +58,5 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Could not create your account. Please try again.' }, { status: 500 })
   }
 
-  return Response.json({ ok: true, username: phone }, { status: 201 })
+  return Response.json({ ok: true, username: phone, requiresVerification: true }, { status: 201 })
 }

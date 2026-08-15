@@ -284,7 +284,7 @@ describe('public Payload reader query shapes', () => {
     })
   })
 
-  it('selects only safe public settings fields', async () => {
+  it('selects only safe public settings fields and defaults trackers to disabled', async () => {
     mocks.findGlobal.mockResolvedValueOnce({
       contact: {},
       uiCopy: {},
@@ -301,7 +301,7 @@ describe('public Payload reader query shapes', () => {
     expect(query.select).toMatchObject({ announcement: true, footer: true, footerSettings: expect.any(Object), analytics: true })
     expect(query.select).not.toHaveProperty('navigation')
     expect(query.select.contact).not.toHaveProperty('address')
-    expect(settings.analytics.ga4ID).toBe('G-LEGACY123')
+    expect(settings.analytics).not.toHaveProperty('ga4ID')
     expect(settings.analytics).not.toHaveProperty('metaPixelID')
   })
 })

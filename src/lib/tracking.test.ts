@@ -8,6 +8,7 @@ import {
   normalizeMetaPixelID,
   notifyAnalyticsReady,
   safeSearchTerm,
+  sanitizeAnalyticsSearch,
   trackPageView,
   trackEcommerceEvent,
 } from './tracking'
@@ -74,6 +75,23 @@ describe('ecommerce analytics', () => {
     ])
   })
 
+  it('does not initialize or dispatch anything when no tracker is configured', () => {
+    localStorage.setItem('petzone-analytics-consent-v1', 'accepted')
+    const dataLayer = [{ event: 'existing' }]
+    const gtag = vi.fn()
+    const fbq = vi.fn()
+    Object.assign(window, { dataLayer, gtag, fbq })
+    configureAnalytics({})
+
+    trackPageView('/reset-password', 'token=secret')
+    trackEcommerceEvent({ name: 'view_item', currency: 'BDT', value: 500, items: [analyticsItem({ product, quantity: 1 })] })
+
+    expect(dataLayer).toEqual([{ event: 'existing' }])
+    expect(gtag).not.toHaveBeenCalled()
+    expect(fbq).not.toHaveBeenCalled()
+    expect(document.cookie).toBe('')
+  })
+
   it('dispatches direct GA4 and Meta events without using GTM', () => {
     localStorage.setItem('petzone-analytics-consent-v1', 'accepted')
     const gtag = vi.fn()
@@ -102,6 +120,21 @@ describe('ecommerce analytics', () => {
     expect(fbq.mock.calls.filter(([method, name]) => method === 'track' && name === 'PageView')).toHaveLength(3)
     expect(gtag).toHaveBeenNthCalledWith(1, 'event', 'page_view', expect.objectContaining({ page_path: '/shop' }))
     expect(gtag).toHaveBeenNthCalledWith(3, 'event', 'page_view', expect.objectContaining({ page_path: '/shop' }))
+  })
+
+  it('never includes authentication tokens in analytics page URLs', () => {
+    localStorage.setItem('petzone-analytics-consent-v1', 'accepted')
+    const gtag = vi.fn()
+    Object.assign(window, { gtag })
+    configureAnalytics({ ga4ID: 'G-TEST123' })
+
+    expect(sanitizeAnalyticsSearch('q=cat&token=secret&reset-token=reset&page=2')).toBe('q=cat&page=2')
+    trackPageView('/reset-password', 'token=secret&next=%2Faccount')
+
+    const payload = gtag.mock.calls[0]?.[2]
+    expect(payload.page_path).toBe('/reset-password?next=%2Faccount')
+    expect(payload.page_location).toBe(`${window.location.origin}/reset-password?next=%2Faccount`)
+    expect(JSON.stringify(payload)).not.toContain('secret')
   })
 
   it('does not queue direct pageviews before consent and leaves pageviews to GTM', () => {

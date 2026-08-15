@@ -665,7 +665,15 @@ Before any migration work, verify all 6 Media records are accessible and back up
 | `SMOKE_BASE_URL` | `scripts/smoke-routes.mjs` | Route testing |
 | `SMOKE_TIMEOUT_MS` | `scripts/smoke-routes.mjs` | Route testing timeout |
 | `SEED_ADMIN_PASSWORD` | `scripts/seed-all.ts` | Seed script (never stored) |
-| `NETLIFY` | `next.config.ts` | Build target toggle |
+| `SMTP_HOST` | `src/payload.config.ts` | Titan SMTP hostname |
+| `SMTP_PORT` | `src/payload.config.ts` | Titan SMTP port |
+| `SMTP_SECURE` | `src/payload.config.ts` | Implicit TLS toggle |
+| `SMTP_USER` | `src/payload.config.ts` | Titan transactional mailbox |
+| `SMTP_PASS` | `src/payload.config.ts` | Titan mailbox password (server-only) |
+| `EMAIL_FROM_ADDRESS` | `src/payload.config.ts` | Transactional From address |
+| `EMAIL_FROM_NAME` | `src/payload.config.ts` | Transactional From name |
+| `EMAIL_REPLY_TO` | `src/payload.config.ts` | Optional reply address |
+| `ADMIN_ORDER_EMAIL` | `src/lib/email-config.ts` | New-order notification recipient |
 
 ### Variables NOT needed (confirmed)
 
@@ -715,7 +723,7 @@ Configured in `netlify.toml` — `SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SITE_URL
 | `@radix-ui/*` | Not installed | PetZone uses custom CSS, not shadcn |
 | `react-hook-form` | Not installed | PetZone uses native forms |
 | `@payloadcms/db-mongodb` | Not installed | PetZone uses Postgres |
-| `@payloadcms/email-nodemailer` | Not installed | Not needed yet |
+| `@payloadcms/email-nodemailer` | Installed | Titan SMTP adapter |
 
 ### Version compatibility
 
@@ -1219,7 +1227,7 @@ git checkout -b rollback/YYYY-MM-DD
 2. **Inventory restoration**: Should cancelled orders restore inventory? (Current: no)
 3. **Payment-status audit trail**: Is a formal log needed, or is the current admin workflow sufficient?
 4. **Test environment**: For Phase 4 preview, should we use a Supabase branch (preview) or a separate Supabase project?
-5. **Email**: Is order confirmation email needed? (Currently none configured)
+5. **Email**: Titan-backed order confirmation, lifecycle, admin, appointment, and customer auth email implementation is present in the current working tree; production rollout remains pending migration, deployment, and SMTP secret setup.
 
 ---
 

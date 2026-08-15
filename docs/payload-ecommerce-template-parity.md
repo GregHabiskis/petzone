@@ -45,7 +45,7 @@ PetZone will implement useful template capabilities inside its existing custom P
 | Guest order lookup/access token | **Excluded** | Conflicts with the no-guest-tracking rule. |
 | Saved addresses | **Pending** | Current customer profile has one saved delivery address; reusable multiple addresses are not implemented. |
 | Account profile update | **Pending** | Account display and deletion exist; profile editing is incomplete. |
-| Password change/forgot password UI | **Pending** | Payload auth capability is not exposed through the storefront. |
+| Password change/forgot password UI | **In progress** | Customer forgot/reset-password and verification routes are implemented; authenticated password change remains pending. |
 | Reviews | **Implemented** | Authenticated review creation and public display; this is beyond the official template. |
 | Prescription verification | **Pending** | CMS flag exists, but upload and approval workflow do not. |
 
@@ -81,8 +81,8 @@ PetZone will implement useful template capabilities inside its existing custom P
 | Netlify deployment | **Implemented** | Existing OpenNext-compatible output toggle remains. |
 | Stripe webhooks | **Excluded** | No Stripe dependency or secrets. |
 | Payment reconciliation events | **Pending** | Will use provider-neutral/manual-payment events. |
-| Email adapter and transactional email | **Pending** | Needed for password reset and order notifications. |
-| Jobs/scheduled publishing | **Pending** | The official template README mentions these, but its current code does not actually configure ecommerce jobs. |
+| Email adapter and transactional email | **Implemented** | Titan SMTP through Payload's Nodemailer adapter, durable notification outbox, jobs runner, order lifecycle events, and customer reset/verification UI. |
+| Jobs/scheduled publishing | **Adapted** | Payload Jobs runs transactional email delivery on the persistent Hostinger standalone process; scheduled publishing is not part of the current application. |
 
 ## Rollout Order
 
@@ -92,7 +92,7 @@ PetZone will implement useful template capabilities inside its existing custom P
 4. Multiple saved addresses and account/profile/password flows.
 5. Protected order detail and payment event audit trail.
 6. Product gallery, structured data, preview/live preview, and selected page blocks.
-7. Provider-neutral notifications, bank instructions/proof, and prescription workflow.
+7. Titan-backed notifications, bank instructions/proof, and prescription workflow.
 8. Optional server carts/abandoned-cart recovery after privacy and retention rules are defined.
 
 Every schema-changing step must include generated Payload types, a reviewed PostgreSQL migration, migration status, and Supabase security/performance advisor checks before deployment.

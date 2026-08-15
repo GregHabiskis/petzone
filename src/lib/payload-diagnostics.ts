@@ -15,6 +15,7 @@ export type PayloadDiagnosticContext = {
 function redact(value: string): string {
   return value
     .replace(/postgres(?:ql)?:\/\/[^\s"'`]+/gi, '[redacted-database-url]')
+    .replace(/([?&#](?:token|reset[-_]?token|verification[-_]?token|verify[-_]?token|auth[-_]?token|access[-_]?token)=)[^&#\s"']+/gi, '$1[redacted]')
     .replace(/\b(password|passwd|secret|token|authorization|cookie)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi, '$1$2[redacted]')
     .replace(/\b(?:\+?88)?01[3-9]\d{8}\b/g, '[redacted-phone]')
     .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[redacted-email]')

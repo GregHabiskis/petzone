@@ -19,7 +19,7 @@ describe('getCurrentUser', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.getPayload.mockResolvedValue({ secret, findByID: mocks.findByID })
-    mocks.findByID.mockResolvedValue({ id: 2, firstName: 'Greg', sessions: [{ id: 'session-1' }] })
+    mocks.findByID.mockResolvedValue({ id: 2, firstName: 'Greg', _verified: true, sessions: [{ id: 'session-1' }] })
   })
 
   it('returns the storefront customer from the customer session cookie', async () => {

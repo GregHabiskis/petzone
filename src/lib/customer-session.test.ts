@@ -14,7 +14,7 @@ const secretKey = new TextEncoder().encode(secret)
 const sign = (claims: Record<string, unknown>, expirationTime: string | number = '1h') =>
   new SignJWT(claims).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime(expirationTime).sign(secretKey)
 
-const customerDoc = { id: 7, firstName: 'Greg', sessions: [{ id: 'session-1' }] }
+const customerDoc = { id: 7, firstName: 'Greg', _verified: true, sessions: [{ id: 'session-1' }] }
 
 const mockPayload = () => ({ secret, findByID: vi.fn(async () => customerDoc) })
 
@@ -50,6 +50,13 @@ describe('getCustomerFromHeaders', () => {
   it('rejects tokens whose session is no longer on the customer document', async () => {
     const payload = mockPayload()
     const token = await sign({ id: 7, collection: 'customers', sid: 'revoked-session' })
+    expect(await getCustomerFromHeaders(payload as never, headersWithToken(token))).toBeNull()
+  })
+
+  it('rejects sessions for customers whose email is not verified', async () => {
+    const payload = mockPayload()
+    payload.findByID.mockResolvedValueOnce({ ...customerDoc, _verified: false })
+    const token = await sign({ id: 7, collection: 'customers', sid: 'session-1' })
     expect(await getCustomerFromHeaders(payload as never, headersWithToken(token))).toBeNull()
   })
 

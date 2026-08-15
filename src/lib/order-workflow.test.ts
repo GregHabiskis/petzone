@@ -54,4 +54,15 @@ describe('order workflow rules', () => {
 
     expect(() => protectOrderMutation(args)).toThrow('orderNumber is immutable')
   })
+
+  it('rejects same-state and unrelated workflow changes before notification creation', () => {
+    expect(() => validateOrderTransition(current, { status: 'confirmed' })).toThrow('already has that status')
+    expect(() => validateOrderTransition(current, {})).toThrow('required')
+  })
+
+  it('allows payment and fulfillment transitions independently', () => {
+    expect(() => validateOrderTransition(current, { paymentStatus: 'verified' })).not.toThrow()
+    expect(() => validateOrderTransition(current, { status: 'processing' })).not.toThrow()
+    expect(() => validateOrderTransition({ status: 'shipped', paymentStatus: 'verified' }, { status: 'delivered' })).not.toThrow()
+  })
 })

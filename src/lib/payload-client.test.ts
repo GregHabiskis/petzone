@@ -45,4 +45,26 @@ describe('Payload client initialization', () => {
     await expect(getPayloadClient('recovered-reader')).resolves.toBe(client)
     expect(mocks.getPayload).toHaveBeenCalledTimes(2)
   })
+
+  it('starts the worker through the shared Payload initialization path', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    mocks.getPayload.mockResolvedValue({ id: 'worker' })
+    const { ensurePayloadWorker } = await loadClient()
+
+    await expect(ensurePayloadWorker('test-worker')).resolves.toBe(true)
+    await expect(ensurePayloadWorker('test-worker-repeat')).resolves.toBe(true)
+    expect(mocks.getPayload).toHaveBeenCalledTimes(1)
+    expect(mocks.getPayload).toHaveBeenCalledWith(expect.objectContaining({ cron: true }))
+  })
+
+  it('contains worker initialization failures and allows a later retry', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    mocks.getPayload.mockRejectedValueOnce(new Error('startup secret=private')).mockResolvedValueOnce({ id: 'recovered' })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { ensurePayloadWorker } = await loadClient()
+
+    await expect(ensurePayloadWorker('failed-worker')).resolves.toBe(false)
+    await expect(ensurePayloadWorker('recovered-worker')).resolves.toBe(true)
+    expect(mocks.getPayload).toHaveBeenCalledTimes(2)
+  })
 })
