@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  ensurePayloadWorker: vi.fn(),
+  getPayloadClient: vi.fn(),
   hasEmailConfiguration: vi.fn(),
 }))
 
-vi.mock('@/lib/payload-client', () => ({ ensurePayloadWorker: mocks.ensurePayloadWorker }))
+vi.mock('@/lib/payload-client', () => ({ getPayloadClient: mocks.getPayloadClient }))
 vi.mock('@/lib/email-config', () => ({ hasEmailConfiguration: mocks.hasEmailConfiguration }))
 
 import { GET } from './route'
@@ -16,8 +16,8 @@ describe('health route', () => {
     mocks.hasEmailConfiguration.mockReturnValue(true)
   })
 
-  it('reports the configured email worker as initialized', async () => {
-    mocks.ensurePayloadWorker.mockResolvedValue(true)
+  it('reports Payload and transactional email as configured', async () => {
+    mocks.getPayloadClient.mockResolvedValue({})
 
     const response = await GET()
 
@@ -26,12 +26,12 @@ describe('health route', () => {
       status: 'ok',
       service: 'petzone',
       transactionalEmail: 'configured',
-      payloadJobs: 'initialized',
+      payloadJobs: 'configured',
     })
   })
 
   it('returns a degraded response when the worker cannot initialize', async () => {
-    mocks.ensurePayloadWorker.mockResolvedValue(false)
+    mocks.getPayloadClient.mockRejectedValue(new Error('Payload unavailable'))
 
     const response = await GET()
 

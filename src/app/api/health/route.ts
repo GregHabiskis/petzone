@@ -1,15 +1,20 @@
 import { hasEmailConfiguration } from '@/lib/email-config'
-import { ensurePayloadWorker } from '@/lib/payload-client'
+import { getPayloadClient } from '@/lib/payload-client'
 
 export async function GET() {
-  const workerReady = await ensurePayloadWorker('health-worker')
+  let payloadReady = true
+  try {
+    await getPayloadClient('health-readiness')
+  } catch {
+    payloadReady = false
+  }
   return Response.json(
     {
-      status: workerReady ? 'ok' : 'degraded',
+      status: payloadReady ? 'ok' : 'degraded',
       service: 'petzone',
       transactionalEmail: hasEmailConfiguration() ? 'configured' : 'missing-secret',
-      payloadJobs: workerReady ? 'initialized' : 'unavailable',
+      payloadJobs: payloadReady ? 'configured' : 'unavailable',
     },
-    { status: workerReady ? 200 : 503, headers: { 'cache-control': 'no-store' } },
+    { status: payloadReady ? 200 : 503, headers: { 'cache-control': 'no-store' } },
   )
 }
