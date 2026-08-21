@@ -413,4 +413,111 @@ describe('POST /api/store/orders', () => {
       expect(res.status).toBe(201)
     })
   })
+
+  describe('delivery unavailable areas', () => {
+    function setupWithShipping(areas: string[]) {
+      const p = setupHappyPath()
+      const findGlobal = vi.fn(async (args: Record<string, unknown>) => {
+        if (args.slug === 'shipping') {
+          return { deliveryUnavailableAreas: areas.map((area) => ({ area })) }
+        }
+        return null
+      })
+      ;(p as Record<string, unknown>).findGlobal = findGlobal
+      return { payload: p, findGlobal }
+    }
+
+    it('rejects home_delivery when city matches unavailable area', async () => {
+      const { payload } = setupWithShipping(['Khulna'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'Khulna', streetAddress: '123 Test Road' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(400)
+      const json = await res.json()
+      expect(json.code).toBe('DELIVERY_UNAVAILABLE')
+      expect(json.error).toContain('Khulna')
+      expect(json.issues.shipping[0]).toContain('Khulna')
+    })
+
+    it('rejects when streetAddress contains unavailable area phrase', async () => {
+      const { payload } = setupWithShipping(['Sonadanga'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'Dhaka', streetAddress: 'House 10, Sonadanga, Khulna' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(400)
+      expect((await res.json()).code).toBe('DELIVERY_UNAVAILABLE')
+    })
+
+    it('lists ALL configured areas in error', async () => {
+      const { payload } = setupWithShipping(['Khulna', 'Gopalganj', 'Sonadanga'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'Sonadanga' } }
+      const res = await POST(makeRequest(body))
+      const json = await res.json()
+      expect(json.error).toContain('Khulna, Gopalganj, Sonadanga')
+    })
+
+    it('allows pickup even when address matches unavailable area', async () => {
+      const { payload } = setupWithShipping(['Khulna'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = {
+        ...validBody,
+        shippingMethod: 'local_pickup' as const,
+        contact: { ...validBody.contact, city: 'Khulna' },
+        paymentMethod: 'cash_on_delivery' as const,
+        bkashNumber: null,
+        bkashTransactionId: null,
+      }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(201)
+    })
+
+    it('allows eligible address through', async () => {
+      const { payload } = setupWithShipping(['Khulna'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'Dhaka', streetAddress: 'Dhanmondi' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(201)
+    })
+
+    it('allows any address when unavailable list empty', async () => {
+      const { payload } = setupWithShipping([])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'Khulna' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(201)
+    })
+
+    it('is case-insensitive', async () => {
+      const { payload } = setupWithShipping(['Khulna'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'khulna' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(400)
+    })
+
+    it('avoids false positive substring', async () => {
+      const { payload } = setupWithShipping(['Khulna'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'Khulnakhola' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(201)
+    })
+
+    it('supports Bengali matching', async () => {
+      const { payload } = setupWithShipping(['খুলনা'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'খুলনা সদর' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(400)
+    })
+
+    it('does not block on postalCode alone', async () => {
+      const { payload } = setupWithShipping(['1207'])
+      mocks.getPayload.mockResolvedValue(payload)
+      const body = { ...validBody, contact: { ...validBody.contact, city: 'Dhaka', streetAddress: 'Dhanmondi', postalCode: '1207' } }
+      const res = await POST(makeRequest(body))
+      expect(res.status).toBe(201)
+    })
+  })
 })

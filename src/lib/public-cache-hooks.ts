@@ -77,6 +77,11 @@ export const invalidateSiteSettingsPublicCache: GlobalAfterChangeHook = ({ doc }
   return doc
 }
 
+export const invalidateShippingPublicCache: GlobalAfterChangeHook = ({ doc }) => {
+  invalidatePublicTags([PUBLIC_CACHE_TAGS.shipping])
+  return doc
+}
+
 export const invalidatePopupPublicCache: CollectionAfterChangeHook = ({ doc }) => {
   invalidatePublicTags([PUBLIC_CACHE_TAGS.popups], { expire: 0 })
   return doc

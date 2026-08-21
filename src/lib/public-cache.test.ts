@@ -37,7 +37,7 @@ afterEach(() => {
 describe('public cache tags', () => {
   it('uses a versioned namespace with conservative public TTL classes', () => {
     expect(PUBLIC_CACHE_NAMESPACE).toBe('petzone-public-v2')
-    expect(PUBLIC_CACHE_TTLS).toEqual({ catalog: 300, productDetails: 300, taxonomy: 900, content: 900, siteSettings: 600, sitemap: 1800 })
+    expect(PUBLIC_CACHE_TTLS).toEqual({ catalog: 300, productDetails: 300, taxonomy: 900, content: 900, siteSettings: 600, shipping: 600, sitemap: 1800 })
   })
 
   it('includes collection and individual product tags', () => {

@@ -6,6 +6,7 @@ import { useStore } from '@/components/store-provider'
 import { cartLineKey, cartTotal, cartWeightGrams, formatBDT, shippingQuote, type PaymentMethod, type ShippingMethod } from '@/lib/commerce'
 import { calculateDiscountedTotals } from '@/lib/coupons'
 import { analyticsItem, trackEcommerceEvent } from '@/lib/tracking'
+import { formatDeliveryUnavailableMessage, isDeliveryUnavailable } from '@/lib/delivery-areas'
 
 type Customer = { firstName: string; lastName: string; phone: string; email?: string | null; streetAddress: string; city: string; postalCode: string }
 type FieldErrors = Record<string, string[]>
@@ -78,7 +79,7 @@ function isValidFieldValue(name: string, value: string): boolean {
   }
 }
 
-export function CheckoutForm({ customer }: { customer: Customer }) {
+export function CheckoutForm({ customer, deliveryUnavailableAreas = [] }: { customer: Customer; deliveryUnavailableAreas?: string[] }) {
   const { cart, clearCart } = useStore()
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('home_delivery')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bkash')
@@ -90,6 +91,8 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   const [couponPending, setCouponPending] = useState(false)
   const [couponError, setCouponError] = useState('')
   const [coupon, setCoupon] = useState<{ code: string; discount: number; cartSignature: string } | null>(null)
+  const [streetAddressValue, setStreetAddressValue] = useState(customer.streetAddress)
+  const [cityValue, setCityValue] = useState(customer.city)
   const subtotal = cartTotal(cart)
   const cartSignature = cart.map(({ product, variant, quantity }) => `${cartLineKey(product.id, variant?.id)}:${quantity}`).sort().join('|')
   const idempotencyKey = useMemo(() => crypto.randomUUID(), [cartSignature])
@@ -102,6 +105,22 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   const checkoutTracked = useRef(false)
   const submitting = useRef(false)
   const focusInvalid = useRef(false)
+
+  const sanitizedAreas = useMemo(
+    () => deliveryUnavailableAreas.map((area) => area.trim()).filter(Boolean),
+    [deliveryUnavailableAreas],
+  )
+
+  const liveDeliveryBlocked = useMemo(() => {
+    if (shippingMethod !== 'home_delivery') return false
+    if (!sanitizedAreas.length) return false
+    return isDeliveryUnavailable({ streetAddress: streetAddressValue, city: cityValue }, sanitizedAreas)
+  }, [shippingMethod, sanitizedAreas, streetAddressValue, cityValue])
+
+  const liveDeliveryMessage = useMemo(() => {
+    if (!liveDeliveryBlocked) return ''
+    return formatDeliveryUnavailableMessage(sanitizedAreas)
+  }, [liveDeliveryBlocked, sanitizedAreas])
 
   useEffect(() => {
     if (!cart.length || checkoutTracked.current) return
@@ -130,7 +149,25 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   }
 
   function handleFieldChange(name: string, event: TextFieldChangeEvent) {
-    if (!isValidFieldValue(name, event.currentTarget.value)) return
+    const nextValue = event.currentTarget.value
+    if (name === 'streetAddress') setStreetAddressValue(nextValue)
+    if (name === 'city') setCityValue(nextValue)
+
+    // If editing delivery address, clear server shipping error when new input no longer matches
+    if ((name === 'streetAddress' || name === 'city') && fieldErrors.shipping) {
+      const nextStreet = name === 'streetAddress' ? nextValue : streetAddressValue
+      const nextCity = name === 'city' ? nextValue : cityValue
+      const stillBlocked = isDeliveryUnavailable({ streetAddress: nextStreet, city: nextCity }, sanitizedAreas)
+      if (shippingMethod !== 'home_delivery' || !stillBlocked) {
+        setFieldErrors((current) => {
+          const next = { ...current }
+          delete next.shipping
+          return next
+        })
+      }
+    }
+
+    if (!isValidFieldValue(name, nextValue)) return
     setFieldErrors((current) => {
       if (!current[name]) return current
       const next = { ...current }
@@ -186,6 +223,14 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting.current) return
+    // Client-side delivery block — prevent request and show message below CTA
+    if (liveDeliveryBlocked) {
+      const message = formatDeliveryUnavailableMessage(sanitizedAreas)
+      setFieldErrors((current) => ({ ...current, shipping: [message] }))
+      setError(message)
+      focusInvalid.current = true
+      return
+    }
     submitting.current = true
     setPending(true)
     setError('')
@@ -246,6 +291,9 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
 
   const shippingError = fieldError('shipping')
   const paymentError = fieldError('payment')
+  const serverDeliveryError = shippingError && shippingMethod === 'home_delivery' ? shippingError : ''
+  const deliveryUnavailableError = liveDeliveryMessage || serverDeliveryError || ''
+  const isDeliveryBlocked = Boolean(deliveryUnavailableError)
 
   return <section className="section shell"><form className="checkout-grid" noValidate onSubmit={submit} data-od-id="authenticated-checkout-form"><div className="form-card">
     <h2>Delivery details</h2>
@@ -253,9 +301,9 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
       <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" defaultValue={customer.firstName} required aria-invalid={Boolean(fieldError('firstName'))} aria-describedby={fieldError('firstName') ? 'firstName-error' : undefined} onChange={(event) => handleFieldChange('firstName', event)} />{fieldError('firstName') && <span id="firstName-error" className="field-error">{fieldError('firstName')}</span>}</div>
       <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" defaultValue={customer.lastName} required aria-invalid={Boolean(fieldError('lastName'))} aria-describedby={fieldError('lastName') ? 'lastName-error' : undefined} onChange={(event) => handleFieldChange('lastName', event)} />{fieldError('lastName') && <span id="lastName-error" className="field-error">{fieldError('lastName')}</span>}</div>
     </div>
-    <div className="field"><label htmlFor="streetAddress">Street address</label><textarea id="streetAddress" name="streetAddress" defaultValue={customer.streetAddress} required aria-invalid={Boolean(fieldError('streetAddress'))} aria-describedby={fieldError('streetAddress') ? 'streetAddress-error' : undefined} onChange={(event) => handleFieldChange('streetAddress', event)} />{fieldError('streetAddress') && <span id="streetAddress-error" className="field-error">{fieldError('streetAddress')}</span>}</div>
+    <div className="field"><label htmlFor="streetAddress">Street address</label><textarea id="streetAddress" name="streetAddress" value={streetAddressValue} required aria-invalid={Boolean(fieldError('streetAddress'))} aria-describedby={fieldError('streetAddress') ? 'streetAddress-error' : undefined} onChange={(event) => handleFieldChange('streetAddress', event)} />{fieldError('streetAddress') && <span id="streetAddress-error" className="field-error">{fieldError('streetAddress')}</span>}</div>
     <div className="two-col">
-      <div className="field"><label htmlFor="city">City</label><input id="city" name="city" defaultValue={customer.city} required aria-invalid={Boolean(fieldError('city'))} aria-describedby={fieldError('city') ? 'city-error' : undefined} onChange={(event) => handleFieldChange('city', event)} />{fieldError('city') && <span id="city-error" className="field-error">{fieldError('city')}</span>}</div>
+      <div className="field"><label htmlFor="city">City</label><input id="city" name="city" value={cityValue} required aria-invalid={Boolean(fieldError('city'))} aria-describedby={fieldError('city') ? 'city-error' : undefined} onChange={(event) => handleFieldChange('city', event)} />{fieldError('city') && <span id="city-error" className="field-error">{fieldError('city')}</span>}</div>
       <div className="field"><label htmlFor="postalCode">Postal code</label><input id="postalCode" name="postalCode" defaultValue={customer.postalCode} required aria-invalid={Boolean(fieldError('postalCode'))} aria-describedby={fieldError('postalCode') ? 'postalCode-error' : undefined} onChange={(event) => handleFieldChange('postalCode', event)} />{fieldError('postalCode') && <span id="postalCode-error" className="field-error">{fieldError('postalCode')}</span>}</div>
     </div>
     <div className="two-col">
@@ -264,11 +312,11 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
     </div>
 
     <h2>Shipping</h2>
-    <div className={`checkout-choice-group${shippingError ? ' has-error' : ''}`} role="radiogroup" aria-label="Shipping method" aria-invalid={Boolean(shippingError)} aria-describedby={shippingError ? 'shipping-error' : undefined}>
+    <div className={`checkout-choice-group${shippingError && shippingMethod === 'home_delivery' && !liveDeliveryMessage ? ' has-error' : ''}`} role="radiogroup" aria-label="Shipping method" aria-invalid={Boolean(shippingError && !liveDeliveryMessage)} aria-describedby={shippingError && !liveDeliveryMessage ? 'shipping-error' : undefined}>
       <label className="payment-option"><input type="radio" name="shipping" value="home_delivery" checked={shippingMethod === 'home_delivery'} onChange={() => chooseShipping('home_delivery')} /> Home delivery, calculated by total cart weight</label>
       <label className="payment-option"><input type="radio" name="shipping" value="local_pickup" checked={shippingMethod === 'local_pickup'} onChange={() => chooseShipping('local_pickup')} /> Local pickup, free</label>
     </div>
-    {shippingError && <span id="shipping-error" className="field-error">{shippingError}</span>}
+    {shippingError && !liveDeliveryMessage && <span id="shipping-error" className="field-error">{shippingError}</span>}
 
     <h2>Payment</h2>
     <div className={`checkout-choice-group${paymentError ? ' has-error' : ''}`} role="radiogroup" aria-label="Payment method" aria-invalid={Boolean(paymentError)} aria-describedby={paymentError ? 'payment-error' : undefined}>
@@ -282,7 +330,7 @@ export function CheckoutForm({ customer }: { customer: Customer }) {
     </div></div>}
     <div className="field"><label htmlFor="note">Order note (optional)</label><textarea id="note" name="note" aria-invalid={Boolean(fieldError('note'))} aria-describedby={fieldError('note') ? 'note-error' : undefined} onChange={(event) => handleFieldChange('note', event)} />{fieldError('note') && <span id="note-error" className="field-error">{fieldError('note')}</span>}</div>
     <p className="consent-text">By placing an order on our website, you are agreeing with our <Link href="/terms-and-conditions" target="_blank">Terms & Conditions</Link> and <Link href="/privacy-policy" target="_blank">Privacy Policy</Link>.</p>
-    {error && <p className="form-error" role="alert">{error}</p>}
+    {error && !isDeliveryBlocked && <p className="form-error" role="alert">{error}</p>}
   </div>
-  <aside className="summary-card"><h2>Your order</h2>{cart.map((item) => <div className="summary-line" key={item.product.id}><span>{item.product.name} × {item.quantity}</span><b>{formatBDT(item.product.price * item.quantity)}</b></div>)}<div className="coupon-control"><label htmlFor="couponCode">Coupon code</label><div><input id="couponCode" value={couponInput} onChange={(event) => setCouponInput(event.target.value)} disabled={Boolean(appliedCoupon) || !cart.length} /><button type="button" onClick={applyCoupon} disabled={couponPending || Boolean(appliedCoupon) || !couponInput.trim() || !cart.length}>{couponPending ? 'Applying…' : 'Apply coupon'}</button></div>{appliedCoupon && <p className="coupon-success" role="status"><strong>{appliedCoupon.code} applied</strong><button type="button" aria-label="Remove coupon" onClick={() => { setCoupon(null); setCouponInput(''); setCouponError('') }}>Remove</button></p>}{couponError && <p className="form-error" role="alert">{couponError}</p>}</div><div className="summary-line"><span>Weight</span><span>{(weight / 1000).toFixed(2)} kg</span></div>{appliedCoupon && <><div className="summary-line"><span>Subtotal</span><span>{formatBDT(subtotal)}</span></div><div className="summary-line coupon-discount"><span>Coupon discount</span><span>-{formatBDT(appliedCoupon.discount)}</span></div></>}<div className="summary-line"><span>{shipping.shippingClass}</span><span>{formatBDT(shipping.rate)}</span></div>{fee > 0 && <div className="summary-line"><span>bKash fee (1.85%)</span><span>{formatBDT(fee)}</span></div>}<div className="summary-line total"><span>Total</span><span>{formatBDT(total)}</span></div><button className="primary-button" disabled={!cart.length || pending}>{pending ? 'Placing order…' : `Place order · ${formatBDT(total)}`}</button>{!cart.length && <p className="empty-cart-help">Your cart is empty. <Link href="/shop">Return to shop</Link>.</p>}<p><small>Authenticated checkout · Delivery across Bangladesh</small></p></aside></form></section>
+  <aside className="summary-card"><h2>Your order</h2>{cart.map((item) => <div className="summary-line" key={item.product.id}><span>{item.product.name} × {item.quantity}</span><b>{formatBDT(item.product.price * item.quantity)}</b></div>)}<div className="coupon-control"><label htmlFor="couponCode">Coupon code</label><div><input id="couponCode" value={couponInput} onChange={(event) => setCouponInput(event.target.value)} disabled={Boolean(appliedCoupon) || !cart.length} /><button type="button" onClick={applyCoupon} disabled={couponPending || Boolean(appliedCoupon) || !couponInput.trim() || !cart.length}>{couponPending ? 'Applying…' : 'Apply coupon'}</button></div>{appliedCoupon && <p className="coupon-success" role="status"><strong>{appliedCoupon.code} applied</strong><button type="button" aria-label="Remove coupon" onClick={() => { setCoupon(null); setCouponInput(''); setCouponError('') }}>Remove</button></p>}{couponError && <p className="form-error" role="alert">{couponError}</p>}</div><div className="summary-line"><span>Weight</span><span>{(weight / 1000).toFixed(2)} kg</span></div>{appliedCoupon && <><div className="summary-line"><span>Subtotal</span><span>{formatBDT(subtotal)}</span></div><div className="summary-line coupon-discount"><span>Coupon discount</span><span>-{formatBDT(appliedCoupon.discount)}</span></div></>}<div className="summary-line"><span>{shipping.shippingClass}</span><span>{formatBDT(shipping.rate)}</span></div>{fee > 0 && <div className="summary-line"><span>bKash fee (1.85%)</span><span>{formatBDT(fee)}</span></div>}<div className="summary-line total"><span>Total</span><span>{formatBDT(total)}</span></div><button className="primary-button" disabled={!cart.length || pending || isDeliveryBlocked}>{pending ? 'Placing order…' : `Place order · ${formatBDT(total)}`}</button>{isDeliveryBlocked && <p className="form-error" role="alert" data-testid="delivery-unavailable-error">{deliveryUnavailableError}</p>}{!cart.length && <p className="empty-cart-help">Your cart is empty. <Link href="/shop">Return to shop</Link>.</p>}<p><small>Authenticated checkout · Delivery across Bangladesh</small></p></aside></form></section>
 }

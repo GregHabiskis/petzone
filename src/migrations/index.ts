@@ -25,6 +25,7 @@ import * as migration_20260812_121500_repair_em_dash_cleanup_punctuation from '.
 import * as migration_20260812_130000_add_analytics_enable_flags from './20260812_130000_add_analytics_enable_flags';
 import * as migration_20260812_140000_add_popup_manager from './20260812_140000_add_popup_manager';
 import * as migration_20260812_190000_add_transactional_email from './20260812_190000_add_transactional_email';
+import * as migration_20260822_000000_add_shipping_delivery_unavailable_areas from './20260822_000000_add_shipping_delivery_unavailable_areas';
 
 export const migrations = [
   {
@@ -160,6 +161,11 @@ export const migrations = [
   {
     up: migration_20260812_190000_add_transactional_email.up,
     down: migration_20260812_190000_add_transactional_email.down,
-    name: '20260812_190000_add_transactional_email'
+    name: '20260812_190000_add_transactional_email',
+  },
+  {
+    up: migration_20260822_000000_add_shipping_delivery_unavailable_areas.up,
+    down: migration_20260822_000000_add_shipping_delivery_unavailable_areas.down,
+    name: '20260822_000000_add_shipping_delivery_unavailable_areas',
   },
 ];

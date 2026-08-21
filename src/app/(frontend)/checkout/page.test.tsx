@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/current-user', () => ({ getCurrentUser: async () => ({ user: null }) }))
+vi.mock('@/lib/storefront-shipping', () => ({ getStorefrontShipping: async () => ({ deliveryUnavailableAreas: [] }) }))
 vi.mock('@/components/auth-forms', () => ({ LoginForm: () => <form aria-label="Login" /> }))
 vi.mock('@/components/cms-page', () => ({ CMSPage: ({ applicationSlots }: { applicationSlots: { checkout: React.ReactNode } }) => applicationSlots.checkout }))
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => <a href={href} {...props}>{children}</a> }))

@@ -14,6 +14,7 @@ export const PUBLIC_CACHE_TTLS = {
   taxonomy: 900,
   content: 900,
   siteSettings: 600,
+  shipping: 600,
   sitemap: 1800,
 } as const
 
@@ -25,6 +26,7 @@ export const PUBLIC_CACHE_TAGS = {
   pages: 'public:pages',
   posts: 'public:posts',
   siteSettings: 'public:site-settings',
+  shipping: 'public:shipping',
   popups: 'public:popups',
   sitemap: 'public:sitemap',
 } as const

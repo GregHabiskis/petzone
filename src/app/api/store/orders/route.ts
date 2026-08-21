@@ -11,6 +11,12 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { getClientIp, isSameSiteRequest, readBoundedJson } from '@/lib/request-security'
 import { createOrderNotificationIntents } from '@/lib/order-notifications'
 import { queueNotificationDelivery } from '@/lib/notification-job'
+import {
+  DELIVERY_UNAVAILABLE_CODE,
+  formatDeliveryUnavailableMessage,
+  isDeliveryUnavailable,
+  sanitizeUnavailableAreas,
+} from '@/lib/delivery-areas'
 
 const optionalNullableString = (max: number) => z.preprocess((value) => value === null ? undefined : value, z.string().trim().max(max).optional())
 
@@ -66,6 +72,24 @@ function checkoutFieldErrors(issues: z.ZodIssue[]): CheckoutFieldErrors {
 
 /** Business-rule rejections (stock, coupon, payment replay) surface as 400s. */
 class OrderRejected extends Error {}
+
+class DeliveryUnavailableError extends OrderRejected {
+  code = DELIVERY_UNAVAILABLE_CODE
+}
+
+async function readDeliveryUnavailableAreas(payload: Payload, req: PayloadRequest): Promise<string[]> {
+  try {
+    const doc = (await payload.findGlobal({
+      slug: 'shipping',
+      depth: 0,
+      overrideAccess: false,
+      req,
+    } as never)) as unknown as { deliveryUnavailableAreas?: unknown }
+    return sanitizeUnavailableAreas(doc?.deliveryUnavailableAreas)
+  } catch {
+    return []
+  }
+}
 
 type OrderDoc = { id: number; orderNumber: string; total: number }
 
@@ -158,6 +182,21 @@ async function placeOrder(
         const stock = Number(fresh.stock ?? 0)
         if (stock < line.quantity) throw new OrderRejected(`Insufficient stock for ${line.orderItem.productName}.`)
         await payload.update({ collection: 'products', id: line.product.id, data: { stock: stock - line.quantity }, overrideAccess: true, req })
+      }
+    }
+
+    // Delivery area restrictions apply to home delivery only.
+    stage = 'delivery-unavailable-check'
+    if (parsed.shippingMethod === 'home_delivery') {
+      const unavailableAreas = await readDeliveryUnavailableAreas(payload, req as PayloadRequest)
+      if (
+        unavailableAreas.length &&
+        isDeliveryUnavailable(
+          { streetAddress: parsed.contact.streetAddress, city: parsed.contact.city },
+          unavailableAreas,
+        )
+      ) {
+        throw new DeliveryUnavailableError(formatDeliveryUnavailableMessage(unavailableAreas))
       }
     }
 
@@ -281,6 +320,17 @@ export async function POST(request: Request) {
     for (const notificationId of notificationIds) await queueNotificationDelivery(payload, notificationId).catch(() => undefined)
     return Response.json({ orderNumber: order.orderNumber, total: order.total }, { status: created ? 201 : 200, headers: { 'x-request-id': requestId } })
   } catch (error) {
+    if (error instanceof DeliveryUnavailableError) {
+      return Response.json(
+        {
+          error: error.message,
+          code: DELIVERY_UNAVAILABLE_CODE,
+          issues: { shipping: [error.message] },
+          requestId,
+        },
+        { status: 400, headers: { 'x-request-id': requestId } },
+      )
+    }
     if (error instanceof OrderRejected) return Response.json({ error: error.message, requestId }, { status: 400, headers: { 'x-request-id': requestId } })
     return Response.json({ error: 'Could not place your order. Please try again.', requestId }, { status: 500, headers: { 'x-request-id': requestId } })
   }

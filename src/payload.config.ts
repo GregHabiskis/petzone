@@ -13,6 +13,7 @@ import { Brands, Categories } from './collections/Taxonomies'
 import { Pages, Posts } from './collections/Content'
 import { Orders, OrderEvents, Appointments } from './collections/Commerce'
 import { SiteSettings } from './globals/SiteSettings'
+import { Shipping } from './globals/Shipping'
 import { Coupons } from './collections/Coupons'
 import { Reviews } from './collections/Reviews'
 import { PopupMedia } from './collections/PopupMedia'
@@ -59,7 +60,7 @@ export default buildConfig({
     },
   },
   collections: [Users, Customers, Media, PopupMedia, Brands, Categories, Products, Pages, Posts, Coupons, Orders, OrderEvents, Appointments, Reviews, Popups, Notifications],
-  globals: [SiteSettings],
+  globals: [SiteSettings, Shipping],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,

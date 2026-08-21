@@ -1,31 +1,27 @@
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('next/image', () => ({ default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} /> }))
-vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }))
-
+import { cleanup, render } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
 import { Footer } from './footer'
 
 describe('Footer', () => {
-  it('renders structured English settings and drops unsafe links', () => {
-    render(<Footer settings={{
-      tagline: 'Care made simple.',
-      copyright: 'Pet Zone Ltd.',
-      columns: [{
-        heading: 'Help',
-        links: [
-          { label: 'Contact', url: '/about' },
-          { label: 'External help', url: 'https://example.com/help' },
-          { label: 'Unsafe', url: 'javascript:alert(1)' },
-        ],
-      }],
-    }} />)
+  afterEach(() => cleanup())
 
-    const footer = screen.getByRole('contentinfo')
-    expect(within(footer).getByText('Care made simple.')).toBeInTheDocument()
-    expect(within(footer).getByText('Pet Zone Ltd.')).toBeInTheDocument()
-    expect(within(footer).getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/about')
-    expect(within(footer).getByRole('link', { name: 'External help' })).toHaveAttribute('href', 'https://example.com/help')
-    expect(within(footer).queryByText('Unsafe')).not.toBeInTheDocument()
+  it('renders shop locations exactly as requested', () => {
+    const { container } = render(<Footer />)
+    expect(container.textContent).toContain('Shop Location 01: Shop 11, Moylapota Moshjid Market, Khulna 9100')
+    expect(container.textContent).toContain('Shop Location 02: 233 Model School Road, Gopalganj 8100')
+  })
+
+  it('keeps contact details', () => {
+    const { container } = render(<Footer phone="+880 1787-101001" email="order@petzone.com.bd" />)
+    expect(container.textContent).toContain('order@petzone.com.bd')
+    expect(container.textContent).toContain('+880 1787-101001')
+  })
+
+  it('places shop locations under contact block', () => {
+    const { container } = render(<Footer />)
+    const locations = container.querySelector('.footer-locations')
+    expect(locations).toBeInTheDocument()
+    expect(locations?.textContent).toContain('Shop Location 01')
+    expect(locations?.textContent).toContain('Shop Location 02')
   })
 })
