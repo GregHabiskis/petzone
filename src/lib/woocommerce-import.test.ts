@@ -76,6 +76,16 @@ describe('product description normalization', () => {
     return editorConfigFactory.fromField({ field: { name: 'description', type: 'richText', editor: config.editor } })
   }
 
+  function nodeText(node: unknown): string {
+    if (!node || typeof node !== 'object') return ''
+    const record = node as { text?: unknown; children?: unknown[] }
+    if (typeof record.text === 'string') return record.text
+    return (record.children ?? []).map(nodeText).join('')
+  }
+
+  /** Literal backslash-n sequences exactly as stored by legacy WooCommerce imports. */
+  const LA_MITO_DESCRIPTION = 'Product Description: \\nLA MITO Adult Cat Food is formulated to provide complete and balanced nutrition for all adult cats. The formula is designed to support good body condition and meet the comprehensive nutritional requirements of adult felines. \\n \\nKey Ingredients: \\n \\n1. Dehydrated Chicken Protein (30%): Provides high-quality, easily digestible protein to support muscle health. \\n \\n2. Wheat Flour (22%): A source of carbohydrates for energy. \\n \\n3. Baldo Rice (16%): Another carbohydrate source. \\n \\n4. Maize (10%): Offers additional carbohydrates and fibers. \\n \\n5. Refined Chicken Oil (8%): Supplies essential fatty acids for skin and coat health. \\n \\n6. Anchovy Meal and Krill Meal (3%): Provide marine-based proteins and omega-3 fatty acids. \\n \\n7. Brewers Dried Yeast: A natural source of B-vitamins and minerals. \\n \\n8. Hydrolyzed Chicken Liver: Delivers a concentrated source of nutrients. \\n \\n9. Anchovy Oil: Contributes additional omega-3 fatty acids. \\n \\n10. Nucleotide Yeast Protein: Supports immune system function. \\n \\n11. Prebiotic Mannan Oligosaccharides: Promotes the growth of beneficial gut bacteria. \\n \\nThe increased taurine content in LA MITO Adult Cat Food helps ensure healthy nervous system development for your adult feline companion.'
+
   it('converts escaped newlines into paragraphs without visible slash sequences', async () => {
     const state = normalizeProductDescription('Line one\\nLine two', { editorConfig: await editorConfig() })
     expect(isLexicalRichText(state)).toBe(true)
@@ -86,6 +96,39 @@ describe('product description normalization', () => {
   it('creates separate paragraphs for blank-line boundaries', async () => {
     const state = normalizeProductDescription('Paragraph one.\\n\\nParagraph two.', { editorConfig: await editorConfig() })
     expect(state?.root.children.filter((node) => node.type === 'paragraph')).toHaveLength(2)
+  })
+
+  it('converts a section label into a heading followed by a paragraph', async () => {
+    const state = normalizeProductDescription('Product Description:\\nThis is the description.', { editorConfig: await editorConfig() })
+    expect(state?.root.children.map((node) => node.type)).toEqual(['heading', 'paragraph'])
+    expect((state?.root.children[0] as { tag?: string }).tag).toBe('h2')
+  })
+
+  it('restructures the LA MITO description into heading, paragraphs, and one ordered list', async () => {
+    const options = { editorConfig: await editorConfig() }
+    const state = normalizeProductDescription(LA_MITO_DESCRIPTION, options)
+    expect(state).not.toBeNull()
+    const children = state?.root.children ?? []
+
+    const headings = children.filter((node) => node.type === 'heading')
+    expect(headings.map(nodeText)).toEqual(['Product Description', 'Key Ingredients'])
+    expect(headings.every((node) => (node as { tag?: string }).tag === 'h2')).toBe(true)
+
+    const paragraphs = children.filter((node) => node.type === 'paragraph')
+    expect(paragraphs).toHaveLength(2)
+    expect(nodeText(paragraphs[0])).toContain('complete and balanced nutrition for all adult cats')
+    expect(nodeText(paragraphs[1])).toContain('increased taurine content')
+
+    const lists = children.filter((node) => node.type === 'list')
+    expect(lists).toHaveLength(1)
+    expect((lists[0] as { listType?: string }).listType).toBe('number')
+    expect((lists[0] as { children?: unknown[] }).children).toHaveLength(11)
+    expect(nodeText(lists[0])).toContain('Dehydrated Chicken Protein (30%)')
+    expect(nodeText(lists[0])).toContain('Prebiotic Mannan Oligosaccharides')
+
+    const content = lexicalTextContent(state)
+    expect(content).not.toContain('\\n')
+    expect(normalizeProductDescription(state, options)).toEqual(state)
   })
 
   it('creates conservative headings and unordered/ordered lists', async () => {
