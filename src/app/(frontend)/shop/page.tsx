@@ -35,5 +35,5 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       <ShopCatalog products={catalogPage.products} brands={brands} catalog={catalogPage} />
     </Suspense>
   )
-  return <CMSPage slug="shop" eyebrow="SHOP" fallbackTitle="Shop" requiredSlot="shopCatalog" applicationSlots={{ shopCatalog: catalog }} />
+  return <CMSPage slug="shop" eyebrow="SHOP" hideHero fallbackTitle="Shop" requiredSlot="shopCatalog" applicationSlots={{ shopCatalog: catalog }} />
 }

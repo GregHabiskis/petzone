@@ -8,5 +8,5 @@ export function generateMetadata() {
 }
 
 export default async function OfferPage() {
-  return <CMSPage slug="offer-zone" eyebrow="OFFER ZONE" fallbackTitle="Offer Zone" />
+  return <CMSPage slug="offer-zone" eyebrow="OFFER ZONE" hideHero fallbackTitle="Offer Zone" />
 }

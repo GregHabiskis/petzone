@@ -17,9 +17,10 @@ type CMSPageProps = {
   fallbackTitle?: string
   lang?: string
   page?: Page | null
+  hideHero?: boolean
 }
 
-export async function CMSPage({ slug, eyebrow, applicationSlots = {}, products, posts, requiredSlot, fallbackTitle, lang, page: pageOverride }: CMSPageProps) {
+export async function CMSPage({ slug, eyebrow, applicationSlots = {}, products, posts, requiredSlot, fallbackTitle, lang, page: pageOverride, hideHero }: CMSPageProps) {
   const page = pageOverride === undefined ? await getStorefrontPage(slug) : pageOverride
   if (!page && !fallbackTitle) notFound()
   const layout = page?.layout ?? []
@@ -32,7 +33,7 @@ export async function CMSPage({ slug, eyebrow, applicationSlots = {}, products, 
 
   return (
     <div className={`cms-page${slug === 'vet-care' ? ' cms-page-vet-care' : ''}`} lang={lang}>
-      <PageHero hero={{ ...page?.hero, eyebrow: page?.hero?.eyebrow || eyebrow }} fallbackTitle={typeof page?.title === 'string' ? page.title : fallbackTitle || slug} legacyImage={page?.heroImage} />
+      {hideHero ? null : <PageHero hero={{ ...page?.hero, eyebrow: page?.hero?.eyebrow || eyebrow }} fallbackTitle={typeof page?.title === 'string' ? page.title : fallbackTitle || slug} legacyImage={page?.heroImage} />}
       {page?.content ? <section className="section shell"><article className="content-copy"><CMSRichText data={page.content} lang={lang} /></article></section> : null}
       <PageLayout blocks={blocks} applicationSlots={applicationSlots} products={products} posts={posts} />
     </div>
